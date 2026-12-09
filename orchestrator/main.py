@@ -136,6 +136,7 @@ def build_app(config_path: Optional[str] = None) -> Flask:
         reason = data.get("reason", "manual")
         risk.kill(reason)
         closed = dispatcher.kill_all()
+        open_positions.clear()  # closed at the venue, so stop tracking them (sandbox case c17)
         alerter.alert_kill_switch(reason)
         return jsonify({"status": "killed", "closed": closed, "reason": reason}), 200
 

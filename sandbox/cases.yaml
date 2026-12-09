@@ -1,0 +1,143 @@
+# Replay cases for the orchestrator.
+#
+# Each case is a short script replayed through the real app. `expect` on a step
+# is what should happen; `end_state` is what must be true afterwards.
+# Streams in the base config: alpha + beta are live, gamma is paper, delta is shadow.
+#
+# Signal outcomes: accepted | shadowed | rejected:<gate> | dispatch_failed
+# Gates: kill_switch, drawdown_kill, loss_cap, conflict_gate, duplicate_gate
+#
+# known_gap: the case describes correct behaviour the code does not have yet.
+# It is reported every run but does not fail CI, so the gap stays visible.
+
+cases:
+  - id: c01
+    title: Clean signal from a live stream executes with stop and target
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, sl_pct: 2, tp_pct: 4, expect: accepted}
+    end_state: {open_positions: 1, primary_orders: 1, alerts_contain: ["Entry · alpha"]}
+
+  - id: c02
+    title: Shadow stream is observed, never executed
+    steps:
+      - signal: {strategy: delta, asset: BTC, direction: long, size: 1, expect: shadowed}
+    end_state: {open_positions: 0, primary_orders: 0}
+
+  - id: c03
+    title: Paper stream is not allowed to touch real resources
+    steps:
+      - signal: {strategy: gamma, asset: ETH, direction: short, size: 1, expect: shadowed}
+    end_state: {open_positions: 0, primary_orders: 0}
+
+  - id: c04
+    title: Unknown stream is shadowed, not executed
+    steps:
+      - signal: {strategy: unregistered, asset: SOL, direction: long, size: 1, expect: shadowed}
+    end_state: {primary_orders: 0}
+
+  - id: c05
+    title: Retried signal does not double the position
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: "rejected:duplicate_gate"}
+    end_state: {open_positions: 1, primary_orders: 1}
+
+  - id: c06
+    title: Two agents disagreeing on one asset cannot both act
+    steps:
+      - signal: {strategy: alpha, asset: ETH, direction: long, size: 1, expect: accepted}
+      - signal: {strategy: beta, asset: ETH, direction: short, size: 1, expect: "rejected:conflict_gate"}
+    end_state: {open_positions: 1, primary_orders: 1, alerts_contain: ["conflict"]}
+
+  - id: c07
+    title: Different assets from two agents both execute
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - signal: {strategy: beta, asset: ETH, direction: short, size: 1, expect: accepted}
+    end_state: {open_positions: 2, primary_orders: 2}
+
+  - id: c08
+    title: Kill switch closes everything and blocks what follows
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - kill: {reason: operator test, expect: killed}
+      - signal: {strategy: beta, asset: ETH, direction: long, size: 1, expect: "rejected:kill_switch"}
+    end_state: {killed: true, primary_orders: 1, alerts_contain: ["KILL SWITCH"]}
+
+  - id: c09
+    title: Account drawdown trips the circuit breaker on its own
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - close: {step: 1, pnl_pct: -9}
+      - signal: {strategy: beta, asset: ETH, direction: long, size: 1, expect: accepted}
+      - close: {step: 3, pnl_pct: -7}
+      - signal: {strategy: beta, asset: SOL, direction: long, size: 1, expect: "rejected:drawdown_kill"}
+    end_state: {killed: true, open_positions: 0}
+
+  - id: c10
+    title: Loss cap pauses only the losing agent
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - close: {step: 1, pnl_pct: -6}
+      - signal: {strategy: alpha, asset: ETH, direction: long, size: 1, expect: "rejected:loss_cap"}
+      - signal: {strategy: beta, asset: ETH, direction: long, size: 1, expect: accepted}
+    end_state: {killed: false, open_positions: 1}
+
+  - id: c11
+    title: After a position closes, the same agent can re-enter
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - close: {step: 1, pnl_pct: 1.5}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+    end_state: {open_positions: 1, primary_orders: 2}
+
+  - id: c12
+    title: If the stop-loss can't be placed, the entry is cancelled (no unprotected position)
+    steps:
+      - fail: {where: sl}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, sl_pct: 2, expect: dispatch_failed}
+    end_state: {open_positions: 0, primary_orders: 1, cancelled_orders: 1, alerts_contain: ["stage-2 failed"]}
+
+  - id: c13
+    title: Exchange rejects the entry, nothing is left open
+    steps:
+      - fail: {where: primary}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: dispatch_failed}
+    end_state: {open_positions: 0, primary_orders: 0, alerts_contain: ["primary failed"]}
+
+  - id: c14
+    title: Kill state survives a restart
+    steps:
+      - kill: {reason: before restart, expect: killed}
+      - restart: {}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: "rejected:kill_switch"}
+    end_state: {killed: true, primary_orders: 0}
+
+  - id: c15
+    title: Revive after a kill lets agents act again
+    steps:
+      - kill: {reason: drill, expect: killed}
+      - revive: {expect: revived}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+    end_state: {killed: false, open_positions: 1}
+
+  - id: c16
+    title: A retried signal after a restart must not double the position
+    known_gap: >-
+      Open positions are tracked in memory, so after a restart the duplicate and
+      conflict gates cannot see positions still open at the exchange. Fix: keep
+      positions in a store that survives restarts, or reload them from the venue.
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - restart: {}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: "rejected:duplicate_gate"}
+    end_state: {primary_orders: 1}
+
+  - id: c17
+    title: After kill and revive, the closed positions don't block new entries
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - kill: {reason: drill, expect: killed}
+      - revive: {expect: revived}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+    end_state: {open_positions: 1, primary_orders: 2}

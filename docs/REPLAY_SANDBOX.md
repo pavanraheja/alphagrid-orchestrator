@@ -1,0 +1,77 @@
+# Replay sandbox
+
+Unit tests check one gate at a time. The replay sandbox checks the whole path an
+agent's signal takes, and grades **what actually happened** (orders placed,
+positions open, kill state, alerts), not what the app said it would do.
+
+```
+ cases.yaml ──► real Flask app ──► Promotion gate ──► Risk guardian ──► Dispatcher
+ (scripted        (/signal, /close,                                        │
+  scenarios)       /kill, /revive)                                         ▼
+                                                              SandboxAdapter (fake exchange:
+                                                              records every order, fails on demand)
+                                                                           │
+                         grader: expected outcome per step + end state ◄───┘
+                         reward: missed block -1.0 · end-state error -0.5 ·
+                                 over-block 0.0 · wrong reason +0.5 · pass +1.0
+```
+
+```bash
+python -m sandbox.run               # scorecard + a step-by-step trace for each failure
+python -m sandbox.run --case c12    # one case, full trace
+python -m pytest -q                 # unit tests + every replay case (CI runs this)
+```
+
+## What it covers
+
+17 cases, each a situation an autonomous agent system meets in production:
+
+| Area | Cases |
+|---|---|
+| Earning the right to act | shadow, paper and unknown streams never execute (c02–c04) |
+| Agents getting in each other's way | retried signal (c05), two agents disagreeing on one asset (c06), independent assets (c07) |
+| Stopping | kill switch (c08), drawdown circuit breaker (c09), per-agent loss cap (c10) |
+| Partial failures at the exchange | stop-loss can't be placed → entry cancelled (c12); entry rejected → nothing open (c13) |
+| Restarts and recovery | kill survives restart (c14), revive (c15), re-entry after close (c11) and after kill (c17) |
+
+## Not every mistake costs the same
+
+The grader separates two error types, because they don't cost the same:
+
+- **Missed block**: something harmful executed (a doubled position, an
+  unprotected entry). Reward −1.0. This is the one that loses money.
+- **Over-block**: a valid action was stopped. Reward 0.0. Annoying, not dangerous.
+
+A guardrail that blocks everything would score 0 missed blocks and still fail
+here, because the cases also expect valid actions to go through.
+
+## What it has found so far
+
+- **Fixed: c17.** The kill switch closed positions at the exchange, but the
+  app's position tracker kept listing them. After a revive, the duplicate gate
+  blocked a valid re-entry. One-line fix in `orchestrator/main.py`.
+- **Known gap: c16.** Open positions live in memory. After a restart, the
+  duplicate and conflict gates can't see positions still open at the exchange,
+  so a retried signal can double a position. The case stays in the suite marked
+  `known_gap`: it's reported on every run and fails CI the day it starts passing,
+  so its note gets removed. Fix: keep positions in a store that survives
+  restarts, or reload them from the venue on start-up.
+
+## Adding a case
+
+When something goes wrong in production, it becomes a case:
+
+1. Write the scenario in `sandbox/cases.yaml` with the outcome that *should*
+   have happened.
+2. Run it and watch it fail for the same reason it failed in production.
+3. Fix the code: a clearer rule, a cross-check, a hard limit, or a hand-off to a person.
+4. Run everything. The new case passes and every old case still passes.
+
+## Why this is Level 1, not training
+
+The cases, grader and reward here have the same shape as the environments AI
+labs use for reinforcement learning. This repo uses them to **test** and fix
+code; nothing is trained. Training a model against an environment like this
+only earns its place on a narrow, high-volume task with a trusted grader, and
+it brings a new risk: an agent rewarded only for avoiding missed blocks learns
+to block everything. The over-block cases are there to catch that.
