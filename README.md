@@ -50,6 +50,22 @@ alphagrid-orchestrator/
 └── README.md
 ```
 
+## Where things are
+
+| I want to see… | Open |
+|---|---|
+| The whole flow, one request at a time | [`orchestrator/main.py`](orchestrator/main.py): `/signal`, `/close`, `/kill`, `/revive` |
+| How a signal gets blocked before harm | [`orchestrator/risk_guardian.py`](orchestrator/risk_guardian.py): five gates, in order |
+| How an agent earns the right to act | [`orchestrator/promotion.py`](orchestrator/promotion.py): shadow → paper → live |
+| How an entry stays safe if the exchange fails halfway | [`orchestrator/dispatch.py`](orchestrator/dispatch.py): two-stage entry, cancel on failure |
+| The fake exchange used in demos and tests | [`orchestrator/adapters.py`](orchestrator/adapters.py) |
+| Alerts | [`orchestrator/alerts.py`](orchestrator/alerts.py) |
+| The replay sandbox: scenarios, grader, scorecard | [`docs/REPLAY_SANDBOX.md`](docs/REPLAY_SANDBOX.md) → [`sandbox/cases.yaml`](sandbox/cases.yaml) → [`sandbox/harness.py`](sandbox/harness.py) |
+| Tests | [`tests/test_risk_guardian.py`](tests/test_risk_guardian.py) (gates) · [`tests/test_sandbox.py`](tests/test_sandbox.py) (every replay case) |
+| CI runs and the sandbox scorecard | [Actions](https://github.com/pavanraheja/alphagrid-orchestrator/actions/workflows/tests.yml) → latest run → summary |
+| A sample upstream agent | [`examples/example_strategy.py`](examples/example_strategy.py) |
+| Every setting | [`config/example_config.yaml`](config/example_config.yaml) |
+
 ## The pattern in one diagram
 
 ```
