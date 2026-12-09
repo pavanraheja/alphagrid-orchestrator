@@ -18,3 +18,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+      - name: Replay sandbox scorecard
+        if: matrix.python-version == '3.12'
+        run: |
+          python -m sandbox.run --report sandbox_report.md
+          cat sandbox_report.md >> "$GITHUB_STEP_SUMMARY"

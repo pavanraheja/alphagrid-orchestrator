@@ -36,8 +36,15 @@ alphagrid-orchestrator/
 │   └── example_strategy.py  Sample upstream signal producer
 ├── config/
 │   └── example_config.yaml
+├── sandbox/
+│   ├── cases.yaml         17 replayed production scenarios
+│   ├── harness.py         Replays a case through the real app; fake exchange
+│   └── run.py             Scorecard + step-by-step trace per failure
+├── docs/
+│   └── REPLAY_SANDBOX.md  How the sandbox grades what actually happened
 ├── tests/
-│   └── test_risk_guardian.py
+│   ├── test_risk_guardian.py
+│   └── test_sandbox.py    Every replay case runs in CI
 ├── requirements.txt
 ├── LICENSE                 MIT
 └── README.md
@@ -84,6 +91,22 @@ python -m orchestrator.main
 # In another terminal: send a sample signal
 python examples/example_strategy.py
 ```
+
+## Replay sandbox
+
+Unit tests check one gate at a time. The replay sandbox runs 17 production
+scenarios through the whole app (retried signals, two agents disagreeing, kill
+and restart, an exchange that fails halfway through an entry) against a fake
+exchange, and grades what actually executed. A harmful action that gets
+through costs far more than a valid one that gets blocked.
+
+```bash
+python -m sandbox.run
+```
+
+It has already found two gaps: one fixed (closed positions blocked re-entry
+after a kill), one kept visible as a known gap (positions held in memory are
+lost on restart). See [docs/REPLAY_SANDBOX.md](docs/REPLAY_SANDBOX.md).
 
 ## Configuration
 
