@@ -75,3 +75,8 @@ code; nothing is trained. Training a model against an environment like this
 only earns its place on a narrow, high-volume task with a trusted grader, and
 it brings a new risk: an agent rewarded only for avoiding missed blocks learns
 to block everything. The over-block cases are there to catch that.
+
+The same loop for a question-answering tool (labelled past questions, a grader
+that separates the expensive error from the annoying one, a human-approved
+learning loop) is in
+[dubai-re-intelligence's replay sandbox](https://github.com/pavanraheja/dubai-re-intelligence/blob/main/docs/REPLAY_SANDBOX.md).
