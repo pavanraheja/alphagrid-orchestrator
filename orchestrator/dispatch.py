@@ -55,7 +55,16 @@ class ExecutionAdapter(ABC):
 
     @abstractmethod
     def close_all(self) -> int:
-        """Emergency-close all open positions. Returns count closed."""
+        """Emergency-close the positions this orchestrator opened. Returns count closed.
+        Must never touch positions it did not open (see held_outside)."""
+
+    def held_outside(self) -> set:
+        """Assets the account holds that this orchestrator did not open
+        (a person's own trades, another system's positions). Production adapters
+        compare the venue's positions with the orders they placed. Raise if the
+        venue can't be read: the orchestrator then blocks the signal.
+        Not implemented = not checked, so the default blocks too (fails closed)."""
+        raise NotImplementedError("adapter does not report positions held outside")
 
 
 class Dispatcher:
@@ -89,6 +98,9 @@ class Dispatcher:
                                    error=f"stage-2 failed, primary cancelled: {e}")
 
         return ExecutionResult(True, primary_id=primary_id, sl_id=sl_id, tp_id=tp_id)
+
+    def held_outside(self) -> set:
+        return self._adapter.held_outside()
 
     def kill_all(self) -> int:
         """Emergency: close everything immediately."""

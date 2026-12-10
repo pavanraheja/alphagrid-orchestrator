@@ -5,6 +5,7 @@ Run every replay case and print a scorecard plus a trace for each failure.
     python -m sandbox.run                 # all cases
     python -m sandbox.run --case c12      # one case, full trace
     python -m sandbox.run --report sandbox/report.md
+    python -m sandbox.run --case c18 --without ownership_gate   # replay an incident with its fix switched off
 
 Exit code is 1 if any case fails, except cases marked known_gap: those are
 reported every run so the gap stays visible, but they don't fail CI.
@@ -25,12 +26,18 @@ def main() -> int:
     ap.add_argument("--cases", default=os.path.join(HERE, "cases.yaml"))
     ap.add_argument("--case", help="run one case id and show its full trace")
     ap.add_argument("--report", help="write a markdown report to this path")
+    ap.add_argument("--without", metavar="GATE",
+                    help="switch one gate off (ownership_gate, conflict_gate, duplicate_gate) to see what it prevents")
     args = ap.parse_args()
 
     logging.disable(logging.CRITICAL)
     cases = load_cases(args.cases)
     if args.case:
         cases = [c for c in cases if c["id"] == args.case]
+    if args.without:
+        for c in cases:
+            c.setdefault("config", {}).setdefault("risk", {})[args.without] = False
+        print(f"*** {args.without} switched OFF: this is the system without that fix ***\n")
 
     results = [run_case(c) for c in cases]
     lines = []

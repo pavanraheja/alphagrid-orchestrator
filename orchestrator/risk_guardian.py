@@ -1,5 +1,5 @@
 """
-Risk Guardian — drawdown-kill, loss caps, conflict + duplicate guards, kill switch.
+Risk Guardian — drawdown-kill, loss caps, ownership, conflict + duplicate guards, kill switch.
 
 Every signal that wants to act passes through `evaluate(...)`. If any gate fails,
 the signal is rejected with a structured reason. State is persisted to JSON
@@ -38,8 +38,10 @@ class RiskGuardian:
       1. Kill switch (manual / auto-tripped)
       2. Drawdown-kill (account-level circuit breaker)
       3. Per-strategy loss cap
-      4. Conflict gate (same asset, opposite direction)
-      5. Duplicate gate (same asset + direction + strategy)
+      4. Ownership gate (the account holds this asset outside the orchestrator,
+         or that can't be checked: fails closed)
+      5. Conflict gate (same asset, opposite direction)
+      6. Duplicate gate (same asset + direction + strategy)
     """
 
     def __init__(self, config: dict, state_path: str = "state/risk_state.json"):
@@ -50,7 +52,9 @@ class RiskGuardian:
 
     # -- public API -----------------------------------------------------------
 
-    def evaluate(self, signal: Signal, open_positions: list) -> GuardDecision:
+    def evaluate(self, signal: Signal, open_positions: list,
+                 held_outside: Optional[set] = frozenset()) -> GuardDecision:
+        """held_outside: assets held outside the orchestrator; None = couldn't check."""
         with self._lock:
             if self._state["killed"]:
                 return GuardDecision(False, self._state.get("kill_reason", "killed"), "kill_switch")
@@ -60,6 +64,12 @@ class RiskGuardian:
 
             if self._is_strategy_loss_capped(signal.strategy):
                 return GuardDecision(False, f"strategy {signal.strategy} loss cap breached", "loss_cap")
+
+            if self._cfg.get("ownership_gate", True):
+                if held_outside is None:
+                    return GuardDecision(False, "could not check what the account holds", "ownership_gate")
+                if signal.asset in held_outside:
+                    return GuardDecision(False, f"{signal.asset} is held outside the orchestrator", "ownership_gate")
 
             if self._cfg.get("conflict_gate", True):
                 conflict = self._has_conflict(signal, open_positions)
