@@ -11,6 +11,15 @@ When a decision system can move money, send messages, allocate compute, or trigg
 
 This is the orchestration layer pattern I extracted from AlphaGrid — the production system I built and ran to route signals from autonomous trading systems to live execution.
 
+## In one minute, no code
+
+| Read | What you'll learn |
+|---|---|
+| [**Agents**](agents/README.md) | The AI agents that propose changes, what each one does, and why none of them can move money on its own |
+| [**Skills**](skills/README.md) | The written procedures those agents follow, like the test every strategy passes before it gets money |
+| [**Evals**](evals/README.md) | The 19 situations checked on every push, in plain English, and how each result is scored |
+| [**Incident log**](docs/INCIDENTS.md) | Every production mistake, what it cost, and what stops it now |
+
 ## Review it in 5 minutes
 
 No exchange, no keys, nothing real executes. Three commands:
@@ -70,6 +79,8 @@ alphagrid-orchestrator/
 │   ├── REPLAY_SANDBOX.md  How the sandbox grades what actually happened
 │   ├── INCIDENTS.md       Every production mistake → the case that now guards it
 │   └── DEMO.md            7-minute presenter script
+├── evals/
+│   └── README.md          Every eval in plain English: what's checked, how it's scored
 ├── agents/
 │   ├── README.md          How the agent team is organised, and its rules
 │   └── *.md               One page per agent: role, when it runs, what it returns
@@ -101,6 +112,7 @@ alphagrid-orchestrator/
 | Tests | [`tests/test_risk_guardian.py`](tests/test_risk_guardian.py) (gates) · [`tests/test_sandbox.py`](tests/test_sandbox.py) (every replay case) |
 | CI runs and the sandbox scorecard | [Actions](https://github.com/pavanraheja/alphagrid-orchestrator/actions/workflows/tests.yml) → latest run → summary |
 | A sample upstream agent | [`examples/example_strategy.py`](examples/example_strategy.py) |
+| Every eval in plain English, and how results are scored | [`evals/README.md`](evals/README.md) |
 | The AI agents that work on strategies, and what they may and may not do | [`agents/README.md`](agents/README.md) |
 | The procedures those agents follow (skills) | [`skills/README.md`](skills/README.md) → [`strategy-test-battery`](skills/strategy-test-battery/SKILL.md) |
 | Every setting | [`config/example_config.yaml`](config/example_config.yaml) |
