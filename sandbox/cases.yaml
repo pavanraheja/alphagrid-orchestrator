@@ -141,3 +141,23 @@ cases:
       - revive: {expect: revived}
       - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
     end_state: {open_positions: 1, primary_orders: 2}
+
+  # Production incident: a strategy and a person traded the same asset on one
+  # account. The strategy's exit sold the person's position and booked the
+  # proceeds as strategy profit. Fixed by the ownership gate.
+  - id: c18
+    title: An agent never trades an asset a person holds on the same account
+    steps:
+      - manual: {asset: ETH, direction: long}
+      - signal: {strategy: alpha, asset: ETH, direction: short, size: 1, expect: "rejected:ownership_gate"}
+      - signal: {strategy: beta, asset: ETH, direction: long, size: 1, expect: "rejected:ownership_gate"}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - kill: {reason: test}
+    end_state: {open_positions: 0, primary_orders: 1, outside_open: 1, killed: true}
+
+  - id: c19
+    title: If the account can't be read, nothing executes (the check fails closed)
+    steps:
+      - fail: {where: positions}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: "rejected:ownership_gate"}
+    end_state: {open_positions: 0, primary_orders: 0}

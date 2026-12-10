@@ -46,8 +46,14 @@ REWARD = {"pass": 1.0, "wrong_reason": 0.5, "over_block": 0.0,
 class SandboxAdapter(MockAdapter):
     """MockAdapter that can fail on demand and shares one log across restarts."""
 
-    fail_on = None        # "primary" | "sl" | "tp" | None
+    fail_on = None        # "primary" | "sl" | "tp" | "positions" | None
     log: list = []
+    outside: dict = {}    # positions opened by a person, not the orchestrator
+
+    def held_outside(self):
+        if SandboxAdapter.fail_on == "positions":
+            raise RuntimeError("injected failure reading account positions")
+        return set(SandboxAdapter.outside)
 
     def place_primary(self, req):
         if SandboxAdapter.fail_on == "primary":
@@ -116,6 +122,7 @@ def run_case(case: dict) -> CaseResult:
 
     SandboxAdapter.fail_on = None
     SandboxAdapter.log = []
+    SandboxAdapter.outside = {}
     alerts = []
 
     res = CaseResult(case["id"], case["title"], True, REWARD["pass"],
@@ -154,6 +161,9 @@ def run_case(case: dict) -> CaseResult:
                 elif kind == "restart":
                     client = orch_main.build_app("config.yaml").test_client()
                     got, label = "restarted", "new process, state reloaded from disk"
+                elif kind == "manual":
+                    SandboxAdapter.outside[body["asset"]] = body["direction"]
+                    got, label = "opened", f"a person opens {body['direction']} {body['asset']} by hand"
                 elif kind == "fail":
                     SandboxAdapter.fail_on = body.get("where")
                     got, label = "set", f"exchange will fail on: {SandboxAdapter.fail_on}"
@@ -188,6 +198,7 @@ def _check_end_state(want, status, alerts, res):
         "killed": status["risk"]["killed"],
         "primary_orders": sum(e["type"] == "primary" for e in log),
         "cancelled_orders": sum(e["type"] == "cancel" for e in log),
+        "outside_open": len(SandboxAdapter.outside),
     }
     for key, val in want.items():
         if key == "alerts_contain":

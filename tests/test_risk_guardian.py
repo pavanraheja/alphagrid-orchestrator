@@ -89,3 +89,14 @@ def test_revive_clears_kill_state(guardian):
     guardian.revive()
     d = guardian.evaluate(_sig(), open_positions=[])
     assert d.allowed
+
+
+def test_ownership_gate_blocks_asset_held_outside(guardian):
+    d = guardian.evaluate(_sig(asset="ETH"), open_positions=[], held_outside={"ETH"})
+    assert not d.allowed and d.gate == "ownership_gate"
+    assert guardian.evaluate(_sig(asset="BTC"), open_positions=[], held_outside={"ETH"}).allowed
+
+
+def test_ownership_gate_fails_closed(guardian):
+    d = guardian.evaluate(_sig(), open_positions=[], held_outside=None)
+    assert not d.allowed and d.gate == "ownership_gate"

@@ -79,7 +79,12 @@ def build_app(config_path: Optional[str] = None) -> Flask:
             }), 200
 
         # Risk Guardian
-        decision = risk.evaluate(sig, open_positions)
+        try:
+            held = dispatcher.held_outside()
+        except Exception as e:  # can't read the venue: block, don't guess (sandbox case c19)
+            log.warning("held_outside failed: %s", e)
+            held = None
+        decision = risk.evaluate(sig, open_positions, held)
         if not decision.allowed:
             alerter.alert_error("risk_guardian", f"{sig.strategy}/{sig.asset}: {decision.reason}")
             return jsonify({"status": "rejected", "gate": decision.gate, "reason": decision.reason}), 200

@@ -25,6 +25,10 @@ class MockAdapter(ExecutionAdapter):
         self._counter = itertools.count(1)
         self._open: dict[str, ExecutionRequest] = {}
         self._history: list[dict] = []
+        self._outside: dict[str, str] = {}   # asset -> direction, opened by someone else
+
+    def held_outside(self) -> set:
+        return set(self._outside)
 
     def place_primary(self, req: ExecutionRequest) -> str:
         oid = f"mock-primary-{next(self._counter)}"

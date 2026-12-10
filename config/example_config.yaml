@@ -4,6 +4,7 @@
 risk:
   max_drawdown_pct: 15           # account-level circuit breaker
   per_strategy_loss_cap_pct: 5   # auto-pause strategy on cumulative loss
+  ownership_gate: true           # never trade an asset the account holds outside the orchestrator
   conflict_gate: true            # block opposite-direction same-asset trades
   duplicate_gate: true           # block re-entry for same asset+direction+strategy
 
