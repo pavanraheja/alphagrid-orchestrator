@@ -18,10 +18,10 @@ No exchange, no keys, nothing real executes. Three commands:
 ```bash
 git clone https://github.com/pavanraheja/alphagrid-orchestrator && cd alphagrid-orchestrator
 python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt pytest
-python -m sandbox.run      # 17 production scenarios replayed through the real app
+python -m sandbox.run      # 19 scenarios, built from production failure modes, replayed through the real app
 ```
 
-What you should see: a scorecard ending in `passed 16/17   known gaps 1   new failures 0`.
+What you should see: a scorecard ending in `passed 18/19   known gaps 1   new failures 0`.
 The one known gap is printed step by step on purpose (positions held in memory are
 lost on restart, so a retried signal after a restart can double a position). It stays
 visible until it's fixed, rather than being hidden from the score.
@@ -29,11 +29,13 @@ visible until it's fixed, rather than being hidden from the score.
 Then, in this order:
 
 1. [`sandbox/cases.yaml`](sandbox/cases.yaml): read 3–4 scenarios. Each is a real failure mode, written as signals in and the result that should come out.
-2. [`orchestrator/risk_guardian.py`](orchestrator/risk_guardian.py): the five gates that block a harmful action before it reaches execution.
+2. [`orchestrator/risk_guardian.py`](orchestrator/risk_guardian.py): the six gates that block a harmful action before it reaches execution.
 3. [`agents/README.md`](agents/README.md): the AI agent team that proposes strategy changes, and the rule that none of them can act on live money.
 4. [`skills/README.md`](skills/README.md): the written procedures those agents follow, starting with the test every strategy passes before it gets money.
 
 `pytest -q` runs the same scenarios plus the unit tests (CI runs them on every push).
+
+Presenting it? [`docs/DEMO.md`](docs/DEMO.md) is a 7-minute script: what to open, what to run, what to say.
 
 ## Why this exists
 
@@ -61,11 +63,13 @@ alphagrid-orchestrator/
 ├── config/
 │   └── example_config.yaml
 ├── sandbox/
-│   ├── cases.yaml         17 replayed production scenarios
+│   ├── cases.yaml         19 replay scenarios, 4 from real incidents
 │   ├── harness.py         Replays a case through the real app; fake exchange
 │   └── run.py             Scorecard + step-by-step trace per failure
 ├── docs/
-│   └── REPLAY_SANDBOX.md  How the sandbox grades what actually happened
+│   ├── REPLAY_SANDBOX.md  How the sandbox grades what actually happened
+│   ├── INCIDENTS.md       Every production mistake → the case that now guards it
+│   └── DEMO.md            7-minute presenter script
 ├── agents/
 │   ├── README.md          How the agent team is organised, and its rules
 │   └── *.md               One page per agent: role, when it runs, what it returns
@@ -86,12 +90,14 @@ alphagrid-orchestrator/
 | I want to see… | Open |
 |---|---|
 | The whole flow, one request at a time | [`orchestrator/main.py`](orchestrator/main.py): `/signal`, `/close`, `/kill`, `/revive` |
-| How a signal gets blocked before harm | [`orchestrator/risk_guardian.py`](orchestrator/risk_guardian.py): five gates, in order |
+| How a signal gets blocked before harm | [`orchestrator/risk_guardian.py`](orchestrator/risk_guardian.py): six gates, in order |
 | How an agent earns the right to act | [`orchestrator/promotion.py`](orchestrator/promotion.py): shadow → paper → live |
 | How an entry stays safe if the exchange fails halfway | [`orchestrator/dispatch.py`](orchestrator/dispatch.py): two-stage entry, cancel on failure |
 | The fake exchange used in demos and tests | [`orchestrator/adapters.py`](orchestrator/adapters.py) |
 | Alerts | [`orchestrator/alerts.py`](orchestrator/alerts.py) |
 | The replay sandbox: scenarios, grader, scorecard | [`docs/REPLAY_SANDBOX.md`](docs/REPLAY_SANDBOX.md) → [`sandbox/cases.yaml`](sandbox/cases.yaml) → [`sandbox/harness.py`](sandbox/harness.py) |
+| Every production mistake and what now stops it | [`docs/INCIDENTS.md`](docs/INCIDENTS.md) |
+| How to present this in 7 minutes | [`docs/DEMO.md`](docs/DEMO.md) |
 | Tests | [`tests/test_risk_guardian.py`](tests/test_risk_guardian.py) (gates) · [`tests/test_sandbox.py`](tests/test_sandbox.py) (every replay case) |
 | CI runs and the sandbox scorecard | [Actions](https://github.com/pavanraheja/alphagrid-orchestrator/actions/workflows/tests.yml) → latest run → summary |
 | A sample upstream agent | [`examples/example_strategy.py`](examples/example_strategy.py) |
@@ -101,30 +107,19 @@ alphagrid-orchestrator/
 
 ## The pattern in one diagram
 
+```mermaid
+flowchart LR
+    S["Agents<br/>(one per strategy)"] -->|signal| P{"Promotion gate<br/>shadow → paper → live"}
+    P -->|not live| SH["Observed only<br/>(never executes)"]
+    P -->|live| R{"Risk guardian<br/>1 kill switch<br/>2 drawdown breaker<br/>3 per-agent loss cap<br/>4 ownership<br/>5 conflict<br/>6 duplicate"}
+    R -->|any gate fails| RJ["Rejected + alert<br/>(with the gate's name)"]
+    R -->|all pass| D["Dispatcher<br/>entry, then stop + target;<br/>cancel entry if they fail"]
+    D --> A["Execution adapter<br/>(fake exchange here;<br/>real venue in production)"]
+    D --> AL["Alerts: entry, close, error"]
 ```
-  Upstream                    Orchestrator                     Execution
-  decision    ──signal──▶    ┌──────────────────────┐    ──▶   adapter
-  systems                    │ Risk Guardian         │          (Mock here;
-                             │ ─ drawdown-kill       │           Binance,
-  (one per                   │ ─ loss caps           │           webhook,
-  strategy)                  │ ─ conflict gate       │           wallet,
-                             │ ─ duplicate gate      │           etc., in
-                             │ ─ kill switch         │           production)
-                             │                       │
-                             │ Promotion Gate        │
-                             │ ─ shadow → paper      │
-                             │ ─ paper → live        │
-                             │                       │
-                             │ Dispatcher            │
-                             │ ─ two-stage entry     │
-                             │ ─ retry-safe          │
-                             └──────────┬────────────┘
-                                        │
-                             ┌──────────▼────────────┐
-                             │ Telegram alerts on    │
-                             │ entry / close / error │
-                             └───────────────────────┘
-```
+
+Every arrow above is replayed in the sandbox: each gate has a case that proves
+it blocks what it should, and lets through what it should.
 
 ## Quick start
 
@@ -141,21 +136,36 @@ python -m orchestrator.main
 python examples/example_strategy.py
 ```
 
-## Replay sandbox
+## Replay sandbox: every incident becomes a case
 
-Unit tests check one gate at a time. The replay sandbox runs 17 production
-scenarios through the whole app (retried signals, two agents disagreeing, kill
-and restart, an exchange that fails halfway through an entry) against a fake
-exchange, and grades what actually executed. A harmful action that gets
-through costs far more than a valid one that gets blocked.
+Unit tests check one gate at a time. The replay sandbox runs 19 scenarios
+through the whole app (retried signals, two agents disagreeing, a
+person and an agent on one account, kill and restart, an exchange that fails
+halfway through an entry) against a fake exchange, and grades what actually
+executed. A harmful action that gets through costs far more than a valid one
+that gets blocked.
 
-```bash
-python -m sandbox.run
+**When something goes wrong in production, it becomes a case.** The case is
+written with what *should* have happened, fails for the same reason
+production did, and then the fix makes it pass. It runs on every push from
+then on, so a fixed mistake can't quietly come back.
+
+```mermaid
+flowchart LR
+    A[Incident in production] --> B[Write it as a case] --> C[Watch it fail] --> D[Fix the code] --> E[All cases pass] --> F[Runs on every push]
 ```
 
-It has already found two gaps: one fixed (closed positions blocked re-entry
-after a kill), one kept visible as a known gap (positions held in memory are
-lost on restart). See [docs/REPLAY_SANDBOX.md](docs/REPLAY_SANDBOX.md).
+See one incident before and after its fix:
+
+```bash
+python -m sandbox.run --case c18 --without ownership_gate   # before: an agent sells a person's position
+python -m sandbox.run --case c18                            # after: blocked by the ownership gate
+```
+
+The full record of what went wrong, what it cost and what now stops it is in
+[docs/INCIDENTS.md](docs/INCIDENTS.md). One gap is still open and printed on
+every run (positions held in memory are lost on restart). How the grader works:
+[docs/REPLAY_SANDBOX.md](docs/REPLAY_SANDBOX.md).
 
 ## Configuration
 
@@ -165,6 +175,7 @@ lost on restart). See [docs/REPLAY_SANDBOX.md](docs/REPLAY_SANDBOX.md).
 risk:
   max_drawdown_pct: 15        # account-level circuit breaker
   per_strategy_loss_cap_pct: 5
+  ownership_gate: true        # never trade an asset the account holds outside the orchestrator
   conflict_gate: true         # block opposite-direction same-asset trades
   duplicate_gate: true        # block re-entry for same asset+direction+strategy
 

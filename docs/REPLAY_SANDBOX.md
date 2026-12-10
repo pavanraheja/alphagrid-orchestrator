@@ -19,18 +19,20 @@ positions open, kill state, alerts), not what the app said it would do.
 ```bash
 python -m sandbox.run               # scorecard + a step-by-step trace for each failure
 python -m sandbox.run --case c12    # one case, full trace
+python -m sandbox.run --case c18 --without ownership_gate   # the same case with its fix switched off
 python -m pytest -q                 # unit tests + every replay case (CI runs this)
 ```
 
 ## What it covers
 
-17 cases, each a situation an autonomous agent system meets in production:
+19 cases, each a situation an autonomous agent system meets in production:
 
 | Area | Cases |
 |---|---|
 | Earning the right to act | shadow, paper and unknown streams never execute (c02–c04) |
 | Agents getting in each other's way | retried signal (c05), two agents disagreeing on one asset (c06), independent assets (c07) |
 | Stopping | kill switch (c08), drawdown circuit breaker (c09), per-agent loss cap (c10) |
+| Sharing an account with a person | an agent never trades an asset a person holds (c18); if the account can't be read, nothing executes (c19) |
 | Partial failures at the exchange | stop-loss can't be placed → entry cancelled (c12); entry rejected → nothing open (c13) |
 | Restarts and recovery | kill survives restart (c14), revive (c15), re-entry after close (c11) and after kill (c17) |
 
@@ -46,6 +48,13 @@ A guardrail that blocks everything would score 0 missed blocks and still fail
 here, because the cases also expect valid actions to go through.
 
 ## What it has found so far
+
+The full incident record, including mistakes from production, is in [INCIDENTS.md](INCIDENTS.md).
+
+- **Fixed: c18, c19.** A strategy's exit sold a position a person held on the
+  same account. The new ownership gate blocks any signal on an asset the
+  account holds outside the orchestrator, and blocks everything if the
+  account can't be read.
 
 - **Fixed: c17.** The kill switch closed positions at the exchange, but the
   app's position tracker kept listing them. After a revive, the duplicate gate
