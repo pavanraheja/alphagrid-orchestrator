@@ -92,6 +92,7 @@ schedules and scripts are on my Mac.
 | Replay sandbox and tests | **Public**, this repo ([`sandbox/`](../sandbox), [`tests/`](../tests)) |
 | How the agent team is organised, each agent's role and rules | **Public**, this folder |
 | The strategy test method | **Public**, [`skills/strategy-test-battery`](../skills/strategy-test-battery/SKILL.md) |
+| What a skill is, and the private skills described by role | **Public**, [`skills/README.md`](../skills/README.md) |
 | Agent prompts and memory files | On my Mac: they hold strategy parameters and past results |
 | Strategy code, production exchange adapters | On my Mac: credentials and the edge itself |
 | Scheduled runners and watchdog scripts | On my Mac: server and alert configuration |

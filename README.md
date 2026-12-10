@@ -9,7 +9,31 @@ A production pattern for safely deploying autonomous decision systems that act o
 
 When a decision system can move money, send messages, allocate compute, or trigger any irreversible side-effect, you need a layer between the decision engine and execution. Otherwise a model bug becomes a wallet bug, a prompt regression becomes a compliance incident, a deploy becomes an outage.
 
-This is the orchestration layer pattern I extracted from AlphaGrid — the production system I built and operate to route signals from autonomous trading systems to live execution.
+This is the orchestration layer pattern I extracted from AlphaGrid — the production system I built and ran to route signals from autonomous trading systems to live execution.
+
+## Review it in 5 minutes
+
+No exchange, no keys, nothing real executes. Three commands:
+
+```bash
+git clone https://github.com/pavanraheja/alphagrid-orchestrator && cd alphagrid-orchestrator
+python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt pytest
+python -m sandbox.run      # 17 production scenarios replayed through the real app
+```
+
+What you should see: a scorecard ending in `passed 16/17   known gaps 1   new failures 0`.
+The one known gap is printed step by step on purpose (positions held in memory are
+lost on restart, so a retried signal after a restart can double a position). It stays
+visible until it's fixed, rather than being hidden from the score.
+
+Then, in this order:
+
+1. [`sandbox/cases.yaml`](sandbox/cases.yaml): read 3–4 scenarios. Each is a real failure mode, written as signals in and the result that should come out.
+2. [`orchestrator/risk_guardian.py`](orchestrator/risk_guardian.py): the five gates that block a harmful action before it reaches execution.
+3. [`agents/README.md`](agents/README.md): the AI agent team that proposes strategy changes, and the rule that none of them can act on live money.
+4. [`skills/README.md`](skills/README.md): the written procedures those agents follow, starting with the test every strategy passes before it gets money.
+
+`pytest -q` runs the same scenarios plus the unit tests (CI runs them on every push).
 
 ## Why this exists
 
@@ -42,9 +66,16 @@ alphagrid-orchestrator/
 │   └── run.py             Scorecard + step-by-step trace per failure
 ├── docs/
 │   └── REPLAY_SANDBOX.md  How the sandbox grades what actually happened
+├── agents/
+│   ├── README.md          How the agent team is organised, and its rules
+│   └── *.md               One page per agent: role, when it runs, what it returns
+├── skills/
+│   ├── README.md          What a skill is, which agent uses which
+│   └── strategy-test-battery/SKILL.md
 ├── tests/
 │   ├── test_risk_guardian.py
 │   └── test_sandbox.py    Every replay case runs in CI
+├── .github/workflows/tests.yml   CI: tests + sandbox scorecard on every push
 ├── requirements.txt
 ├── LICENSE                 MIT
 └── README.md
@@ -64,6 +95,8 @@ alphagrid-orchestrator/
 | Tests | [`tests/test_risk_guardian.py`](tests/test_risk_guardian.py) (gates) · [`tests/test_sandbox.py`](tests/test_sandbox.py) (every replay case) |
 | CI runs and the sandbox scorecard | [Actions](https://github.com/pavanraheja/alphagrid-orchestrator/actions/workflows/tests.yml) → latest run → summary |
 | A sample upstream agent | [`examples/example_strategy.py`](examples/example_strategy.py) |
+| The AI agents that work on strategies, and what they may and may not do | [`agents/README.md`](agents/README.md) |
+| The procedures those agents follow (skills) | [`skills/README.md`](skills/README.md) → [`strategy-test-battery`](skills/strategy-test-battery/SKILL.md) |
 | Every setting | [`config/example_config.yaml`](config/example_config.yaml) |
 
 ## The pattern in one diagram
