@@ -62,8 +62,9 @@ class ExecutionAdapter(ABC):
         """Assets the account holds that this orchestrator did not open
         (a person's own trades, another system's positions). Production adapters
         compare the venue's positions with the orders they placed. Raise if the
-        venue can't be read: the orchestrator then blocks the signal."""
-        return set()
+        venue can't be read: the orchestrator then blocks the signal.
+        Not implemented = not checked, so the default blocks too (fails closed)."""
+        raise NotImplementedError("adapter does not report positions held outside")
 
 
 class Dispatcher:

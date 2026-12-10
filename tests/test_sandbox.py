@@ -18,3 +18,14 @@ def test_replay_case(case):
             pytest.fail(f"{case['id']} now passes: remove its known_gap note\n{detail}")
         pytest.xfail(case["known_gap"])
     assert r.passed, detail
+
+
+def test_adapter_without_ownership_check_fails_closed():
+    """An adapter that doesn't implement held_outside() must block, not allow."""
+    from orchestrator.dispatch import Dispatcher, ExecutionAdapter
+
+    class Bare(ExecutionAdapter):
+        place_primary = place_sl = place_tp = cancel = close_all = lambda *a, **k: None
+
+    with pytest.raises(NotImplementedError):
+        Dispatcher(Bare()).held_outside()
