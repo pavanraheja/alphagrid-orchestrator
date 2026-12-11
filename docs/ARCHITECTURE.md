@@ -1,0 +1,156 @@
+# Architecture: who thinks, who decides, what enforces
+
+The system has three layers. Each one answers a different question, and each
+can stop a change the layer above it let through.
+
+```mermaid
+flowchart TB
+    subgraph L1["1 · Decide: a person"]
+        ME["Me<br/>approve anything that touches live money"]
+    end
+    subgraph L2["2 · Think: the agent team (proposes, never acts)"]
+        MAIN["Main agent<br/>writes the brief · checks evidence · decides"]
+        SA["Strategy agent<br/>what to change"]
+        RA["Risk agent<br/>argues against it"]
+        OA["Optimization agent<br/>what the trade log says"]
+        VT["Validation tester<br/>does it work as built"]
+        MA["Manager agent<br/>health of everything · read-only"]
+        MAIN --> SA & RA & OA & VT
+        MA -.-> MAIN
+    end
+    subgraph L3["3 · Enforce: the orchestrator (this repo, runs on every signal)"]
+        PG["Promotion gate<br/>shadow → paper → live"]
+        RG["Risk guardian<br/>6 gates"]
+        DP["Dispatcher<br/>two-stage entry"]
+        PG --> RG --> DP
+    end
+    ME <--> MAIN
+    MAIN -->|approved change| PG
+    STRAT["Strategies<br/>(send signals)"] -->|every signal| PG
+    DP --> EX["Exchange"]
+
+    classDef person fill:#14213D,color:#F6F5F1,stroke:#14213D
+    classDef agent fill:#E8EFFC,color:#14213D,stroke:#2459C2
+    classDef guard fill:#FBEADC,color:#14213D,stroke:#B4520F
+    class ME person
+    class MAIN,SA,RA,OA,VT,MA agent
+    class PG,RG,DP guard
+```
+
+| Layer | Question it answers | Runs when | Can it move money? |
+|---|---|---|---|
+| **1 · Me** | Should we do this at all? | Any change with live money | Only by approving |
+| **2 · Agent team** | What should change, and is the evidence real? | When there's a question: a new idea, a review, a loss streak | **No.** It proposes and reports |
+| **3 · Orchestrator** | Is *this signal*, right now, safe to execute? | Every signal, in milliseconds | Yes, but only through the gates |
+
+**The key point:** safety does not depend on the agents behaving. An agent can
+be wrong, and a person can approve something wrong. The orchestrator still
+checks every signal, whoever approved the strategy that sent it.
+
+## What each agent does
+
+| Agent | Its one job | Returns | Remembers |
+|---|---|---|---|
+| **Main agent** | Turns a question into a brief, hands it to the right specialist, checks the evidence itself | A decision for me, with the evidence | Everything, through the shared memory index |
+| **Strategy agent** | Proposes changes to how a strategy trades | The exact change, before → after, and the data behind it | Every filter tried per strategy, kept or dropped, and why |
+| **Risk agent** | Challenges a change: sizing, stops, drawdown, exposure | Go / no-go with numbers, three reasons at most | Sizing rules, past risk events and their fixes |
+| **Optimization agent** | Reads the trade log: what's working, what's dragging | Table, change from baseline, top 3 findings | Past reviews, so it can compare to baseline |
+| **Validation tester** | Tests that something works as built, before it ships | Pass / fail per test, severity | Failure patterns from past test runs |
+| **Manager agent** | Looks across all projects for anything broken or overdue | Broken · due · housekeeping · up to 3 improvements | The registry of every automation |
+
+Each agent's full page is in [`agents/`](../agents/README.md).
+
+## How one change flows through them
+
+A new filter idea for a strategy, from question to live:
+
+```mermaid
+sequenceDiagram
+    actor Me
+    participant Main as Main agent
+    participant SA as Strategy agent
+    participant RA as Risk agent
+    participant VT as Validation tester
+    participant Orch as Orchestrator
+    Me->>Main: "Should we add this filter?"
+    Main->>SA: brief + that strategy's filter history
+    SA-->>Main: change, before → after, data, expected effect
+    Main->>RA: the proposal, asked to argue against it
+    RA-->>Main: go / no-go, with numbers
+    Main->>VT: test the change (strategy test battery)
+    VT-->>Main: pass / fail per test
+    Main->>Main: checks the evidence itself
+    Main->>Me: recommendation + evidence
+    Me->>Main: approve
+    Main->>Orch: deploy in shadow
+    Note over Orch: shadow → paper → live, only when its numbers clear the gate
+    Orch->>Orch: six gates on every signal, from then on
+```
+
+Two things connect the agents, and neither is the agents talking to each other:
+
+- **The main agent.** Specialists never hand work to each other directly.
+  Every hand-off goes through the main agent, which checks what came back
+  before passing it on. One agent's mistake doesn't flow unchecked into the next.
+- **Memory files.** Each specialist reads its own memory before a task and
+  adds to it after. That's how they get better over time without retraining.
+
+Where the other pieces plug in:
+
+- **[Skills](../skills/README.md)** are the procedures an agent follows for a
+  recurring task. The strategy test battery is the one the validation tester runs above.
+- **[Evals](../evals/README.md)** check the orchestrator on every push, so
+  layer 3 is proven, not assumed.
+- **[Incidents](INCIDENTS.md)** become new evals, so layer 3 gets stricter
+  every time something goes wrong.
+
+## Why several agents, not one?
+
+One agent could do all of this, and for small questions it does: the main
+agent answers directly without a specialist. Separate agents earn their
+place in four situations:
+
+1. **Focused memory.** Each specialist loads only its own history: one
+   strategy's filter record, or past risk events. One agent loading everything
+   would have more to read and more chances to apply the wrong strategy's lesson.
+2. **An independent second opinion.** An agent asked to check its own
+   proposal tends to agree with itself. The risk agent is briefed to argue
+   *against* the change, with no stake in having proposed it. For risk and
+   capital decisions, independent views plus one challenger make the biggest
+   measured gain from using several agents.
+3. **Parallel work that splits cleanly.** Reviewing five strategies is five
+   independent jobs. Separate agents run them at once, and the main agent
+   reconciles the totals.
+4. **A clear boundary on what each may do.** The manager agent is read-only
+   across every project. Giving it one narrow job keeps that easy to check.
+
+## When it stays one agent
+
+Splitting work has a cost: more hand-offs, more places to lose detail. So the
+default is one agent, and some work is never split:
+
+| Work | Agents | Why |
+|---|---|---|
+| A simple question or lookup | One | Nothing to gain from splitting |
+| Deploy → restart → verify | One, never in parallel | Each step depends on the last; parallel agents here make things worse |
+| Anything touching live money | One, plus my approval | Sequential and hard to undo |
+| Reviewing several strategies | Several, one per strategy | Independent, and the totals get checked centrally |
+| A risk or capital decision | 2–3 independent views + 1 challenger | Where independent views help most, and where mistakes cost most |
+
+This rule comes from published research on scaling agent systems
+(arXiv 2512.08296): what decides whether several agents help is how well the
+split matches the task, not how many agents there are.
+
+## What could be simpler
+
+An honest look at the current team:
+
+- **The strategy and optimization agents overlap.** Both read trade data and
+  propose changes. They could become one *analyst* agent with two modes
+  (review the log, propose a change), with the risk agent kept separate as
+  the challenger.
+- **The validation tester is general-purpose.** It tests software of every
+  kind; its trading-specific method lives in the strategy test battery skill,
+  which is the right split.
+- **What must stay separate:** the risk agent (its value is independence) and
+  the manager agent (read-only, across all projects).

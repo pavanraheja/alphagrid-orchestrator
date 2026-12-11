@@ -15,6 +15,7 @@ This is the orchestration layer pattern I extracted from AlphaGrid — the produ
 
 | Read | What you'll learn |
 |---|---|
+| [**Architecture**](docs/ARCHITECTURE.md) | The three layers (a person decides, agents think, the orchestrator enforces), how one change flows through them, and why several agents instead of one |
 | [**Agents**](agents/README.md) | The AI agents that propose changes, what each one does, and why none of them can move money on its own |
 | [**Skills**](skills/README.md) | The written procedures those agents follow, like the test every strategy passes before it gets money |
 | [**Evals**](evals/README.md) | The 19 situations checked on every push, in plain English, and how each result is scored |
@@ -77,6 +78,7 @@ alphagrid-orchestrator/
 │   └── run.py             Scorecard + step-by-step trace per failure
 ├── docs/
 │   ├── REPLAY_SANDBOX.md  How the sandbox grades what actually happened
+│   ├── ARCHITECTURE.md    Three layers, how agents connect, why several agents
 │   ├── INCIDENTS.md       Every production mistake → the case that now guards it
 │   └── DEMO.md            7-minute presenter script
 ├── evals/

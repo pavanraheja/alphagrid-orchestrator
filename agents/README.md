@@ -10,6 +10,11 @@ strategy parameters, account sizing, server details and credentials. Each
 page below describes the agent's role, when it runs, what it returns and its
 rules, without those values.
 
+> **Why several agents instead of one, and how they connect:** see
+> [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md). Short version: one agent
+> by default; a specialist only for focused memory, an independent second
+> opinion, parallel work, or a narrow read-only job.
+
 ## How the team is organised
 
 ```
