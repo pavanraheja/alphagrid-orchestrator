@@ -56,7 +56,7 @@ because the cases also expect valid trades to go through.
 
 ## What the evals don't cover yet
 
-- **The AI agents' own recommendations.** A strategy agent's proposal isn't
+- **The AI agents' own recommendations.** An analyst agent's proposal isn't
   scored by an automated eval. The main agent checks its evidence and I approve
   anything with live money. The next step is a set of past recommendations
   with known outcomes, so each agent can be graded the same way.

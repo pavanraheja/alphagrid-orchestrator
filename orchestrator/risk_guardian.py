@@ -16,6 +16,7 @@ from typing import Optional
 
 @dataclass
 class Signal:
+    """One trade request from a strategy, before any gate has checked it."""
     strategy: str
     asset: str
     direction: str  # "long" | "short"
@@ -25,6 +26,7 @@ class Signal:
 
 @dataclass
 class GuardDecision:
+    """The guardian's answer: allowed, or blocked with the gate that fired and why."""
     allowed: bool
     reason: Optional[str] = None
     gate: Optional[str] = None  # which gate fired
@@ -92,6 +94,7 @@ class RiskGuardian:
             self._save_state()
 
     def kill(self, reason: str = "manual"):
+        """Trip the kill switch: every later signal is rejected until revive()."""
         with self._lock:
             self._state["killed"] = True
             self._state["kill_reason"] = reason
@@ -99,6 +102,7 @@ class RiskGuardian:
             self._save_state()
 
     def revive(self):
+        """Reset the kill switch. A person does this, never a strategy."""
         with self._lock:
             self._state["killed"] = False
             self._state["kill_reason"] = None

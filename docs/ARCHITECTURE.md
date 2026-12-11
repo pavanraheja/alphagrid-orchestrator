@@ -10,12 +10,11 @@ flowchart TB
     end
     subgraph L2["2 · Think: the agent team (proposes, never acts)"]
         MAIN["Main agent<br/>writes the brief · checks evidence · decides"]
-        SA["Strategy agent<br/>what to change"]
+        AN["Analyst agent<br/>review the log · propose a change"]
         RA["Risk agent<br/>argues against it"]
-        OA["Optimization agent<br/>what the trade log says"]
         VT["Validation tester<br/>does it work as built"]
         MA["Manager agent<br/>health of everything · read-only"]
-        MAIN --> SA & RA & OA & VT
+        MAIN --> AN & RA & VT
         MA -.-> MAIN
     end
     subgraph L3["3 · Enforce: the orchestrator (this repo, runs on every signal)"]
@@ -33,7 +32,7 @@ flowchart TB
     classDef agent fill:#E8EFFC,color:#14213D,stroke:#2459C2
     classDef guard fill:#FBEADC,color:#14213D,stroke:#B4520F
     class ME person
-    class MAIN,SA,RA,OA,VT,MA agent
+    class MAIN,AN,RA,VT,MA agent
     class PG,RG,DP guard
 ```
 
@@ -52,9 +51,8 @@ checks every signal, whoever approved the strategy that sent it.
 | Agent | Its one job | Returns | Remembers |
 |---|---|---|---|
 | **Main agent** | Turns a question into a brief, hands it to the right specialist, checks the evidence itself | A decision for me, with the evidence | Everything, through the shared memory index |
-| **Strategy agent** | Proposes changes to how a strategy trades | The exact change, before → after, and the data behind it | Every filter tried per strategy, kept or dropped, and why |
+| **Analyst agent** | Reads the trade log (review) and proposes changes (propose) | Review: table, change from baseline, top 3 findings. Propose: the change, its data, what would prove it wrong | Past reviews and baselines; every filter tried per strategy, kept or dropped, and why |
 | **Risk agent** | Challenges a change: sizing, stops, drawdown, exposure | Go / no-go with numbers, three reasons at most | Sizing rules, past risk events and their fixes |
-| **Optimization agent** | Reads the trade log: what's working, what's dragging | Table, change from baseline, top 3 findings | Past reviews, so it can compare to baseline |
 | **Validation tester** | Tests that something works as built, before it ships | Pass / fail per test, severity | Failure patterns from past test runs |
 | **Manager agent** | Looks across all projects for anything broken or overdue | Broken · due · housekeeping · up to 3 improvements | The registry of every automation |
 
@@ -68,13 +66,13 @@ A new filter idea for a strategy, from question to live:
 sequenceDiagram
     actor Me
     participant Main as Main agent
-    participant SA as Strategy agent
+    participant AN as Analyst agent
     participant RA as Risk agent
     participant VT as Validation tester
     participant Orch as Orchestrator
     Me->>Main: "Should we add this filter?"
-    Main->>SA: brief + that strategy's filter history
-    SA-->>Main: change, before → after, data, expected effect
+    Main->>AN: brief + that strategy's filter history
+    AN-->>Main: change, before → after, data, expected effect
     Main->>RA: the proposal, asked to argue against it
     RA-->>Main: go / no-go, with numbers
     Main->>VT: test the change (strategy test battery)
@@ -141,16 +139,13 @@ This rule comes from published research on scaling agent systems
 (arXiv 2512.08296): what decides whether several agents help is how well the
 split matches the task, not how many agents there are.
 
-## What could be simpler
+## What we simplified
 
-An honest look at the current team:
-
-- **The strategy and optimization agents overlap.** Both read trade data and
-  propose changes. They could become one *analyst* agent with two modes
-  (review the log, propose a change), with the risk agent kept separate as
-  the challenger.
-- **The validation tester is general-purpose.** It tests software of every
-  kind; its trading-specific method lives in the strategy test battery skill,
-  which is the right split.
-- **What must stay separate:** the risk agent (its value is independence) and
-  the manager agent (read-only, across all projects).
+- **Strategy + optimization became one analyst agent** (December 2026). Both
+  read the same trade data and their briefs overlapped. The analyst now has
+  two modes, review and propose, and reads the notes both old agents kept.
+- **What stays separate, and why:** the risk agent (its value is that it
+  didn't write the proposal it challenges) and the manager agent (read-only
+  health checks).
+- **The validation tester stays general-purpose.** Its trading-specific steps
+  live in a written checklist, the [strategy test battery](../skills/strategy-test-battery/SKILL.md).

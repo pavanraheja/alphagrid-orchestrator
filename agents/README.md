@@ -17,23 +17,16 @@ rules, without those values.
 
 ## How the team is organised
 
-```
-                         Me ── approves anything that touches live money
-                          │
-                  Main agent (Claude Code session)
-        briefs each task · verifies every finding · decides · updates memory
-                          │
-      ┌───────────┬───────┴──────┬───────────────┬──────────────┐
-  Strategy      Risk       Optimization     Validation       Manager
-   agent        agent         agent           tester           agent
-      │                                                  (all projects,
-      └── skill: strategy test battery                    read-only)
-                          │
-                 approved changes only
-                          ▼
-  Strategies (upstream agents) ──signal──► Orchestrator (this repo) ──► Exchange
-                                           promotion gate · risk guardian ·
-                                           dispatcher · alerts
+```mermaid
+flowchart TB
+    ME["Me<br/>approve anything with live money"] <--> MAIN["Main agent<br/>brief · verify · decide"]
+    MAIN --> AN["Analyst agent<br/>review · propose"]
+    MAIN --> RA["Risk agent<br/>argues against"]
+    MAIN --> VT["Validation tester<br/>does it work"]
+    MA["Manager agent<br/>all projects · read-only"] -.-> MAIN
+    VT --- SK["skill: strategy test battery"]
+    MAIN -->|approved changes only| ORCH["Orchestrator (this repo)<br/>promotion gate · risk guardian · dispatcher"]
+    STR["Strategies"] -->|signal| ORCH --> EX["Exchange"]
 ```
 
 - **The main agent** is the Claude Code session I work in. It writes the
@@ -49,9 +42,8 @@ rules, without those values.
 
 | Agent | What it does | When it runs | What it returns | Can it act? |
 |---|---|---|---|---|
-| [Strategy agent](strategy-agent.md) | Evaluates signal and filter changes, new strategy ideas, backtest results | A new idea, a filter change, a result that looks too good | Exact change, before → after, the data behind it, expected impact | No: proposes |
-| [Risk agent](risk-agent.md) | Sizing, stops, drawdown and exposure reviews | Before scaling, after a loss streak, before a new strategy goes live | Go / no-go with numbers, three reasons at most | No: proposes |
-| [Optimization agent](optimization-agent.md) | Reads trade logs; finds what's working and what's dragging | At fixed review checkpoints (every 10 and 30 trades) | Table, change from baseline, top 3 findings, one recommendation | No: proposes |
+| [Analyst agent](analyst-agent.md) | Reads trade data (review mode) and proposes changes (propose mode) | Review checkpoints; a new idea, a filter change, a result that looks too good | Review: table, change from baseline, top 3 findings. Propose: the change, its data, what would prove it wrong | No: proposes |
+| [Risk agent](risk-agent.md) | Sizing, stops, drawdown and exposure reviews; argues against the analyst's proposals | Before scaling, after a loss streak, before a new strategy goes live | Go / no-go with numbers, three reasons at most | No: proposes |
 | [Validation tester](validation-tester.md) | Runs unit, integration, edge-case and fit-for-purpose tests | Before anything ships, after significant changes | Pass / fail per test, what broke, severity | No: reports |
 | [Manager agent](manager-agent.md) | Health check across all projects and automations | On request, and when anything is overdue | Broken · due · housekeeping · pulse · up to 3 improvements | No: read-only |
 | [Strategy test battery](../skills/strategy-test-battery/SKILL.md) (skill) | The method every strategy passes before it gets money | Any "is this edge real?" question | PASS / KILL / FAIL against pre-registered criteria | — |

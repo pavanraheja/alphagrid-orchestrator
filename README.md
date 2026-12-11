@@ -20,6 +20,7 @@ This is the orchestration layer pattern I extracted from AlphaGrid — the produ
 | [**Skills**](skills/README.md) | The written procedures those agents follow, like the test every strategy passes before it gets money |
 | [**Evals**](evals/README.md) | The 19 situations checked on every push, in plain English, and how each result is scored |
 | [**Incident log**](docs/INCIDENTS.md) | Every production mistake, what it cost, and what stops it now |
+| [**AGENTS.md**](AGENTS.md) | If you point your own AI agent at this repo: a map, the commands, and the rules the code must never break |
 
 ## Review it in 5 minutes
 
@@ -93,6 +94,7 @@ alphagrid-orchestrator/
 │   ├── test_risk_guardian.py
 │   └── test_sandbox.py    Every replay case runs in CI
 ├── .github/workflows/tests.yml   CI: tests + sandbox scorecard on every push
+├── AGENTS.md              For AI agents: map, commands, rules that must not break
 ├── requirements.txt
 ├── LICENSE                 MIT
 └── README.md

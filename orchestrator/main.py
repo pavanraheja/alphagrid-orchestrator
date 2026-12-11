@@ -38,6 +38,7 @@ def load_config(path: str = "config/example_config.yaml") -> dict:
 
 
 def build_app(config_path: Optional[str] = None) -> Flask:
+    """Wire the promotion gate, risk guardian, dispatcher and alerts into one HTTP app."""
     cfg = load_config(config_path or os.environ.get("ORCH_CONFIG", "config/example_config.yaml"))
 
     risk = RiskGuardian(cfg.get("risk", {}))
@@ -61,6 +62,7 @@ def build_app(config_path: Optional[str] = None) -> Flask:
     # -------------------------------------------------------------- /signal
     @app.post("/signal")
     def signal_in():
+        """A strategy sends a signal: promotion gate, then risk guardian, then dispatcher."""
         data = request.get_json(force=True)
         sig = Signal(
             strategy=data["strategy"],
@@ -118,6 +120,7 @@ def build_app(config_path: Optional[str] = None) -> Flask:
     # ---------------------------------------------------------------- /close
     @app.post("/close")
     def close():
+        """A position closed: record its result for the guardian and the promotion gate."""
         data = request.get_json(force=True)
         primary_id = data["primary_id"]
         pnl_pct = float(data.get("pnl_pct", 0))
@@ -137,6 +140,7 @@ def build_app(config_path: Optional[str] = None) -> Flask:
     # ----------------------------------------------------------------- /kill
     @app.post("/kill")
     def kill():
+        """Trip the kill switch and close everything at the venue."""
         data = request.get_json(silent=True) or {}
         reason = data.get("reason", "manual")
         risk.kill(reason)
@@ -147,12 +151,14 @@ def build_app(config_path: Optional[str] = None) -> Flask:
 
     @app.post("/revive")
     def revive():
+        """Reset the kill switch."""
         risk.revive()
         return jsonify({"status": "revived"}), 200
 
     # --------------------------------------------------------------- /status
     @app.get("/status")
     def status():
+        """Everything at once: guardian state, open positions, every stream."""
         return jsonify({
             "risk": risk.status(),
             "open_positions": open_positions,
@@ -162,6 +168,7 @@ def build_app(config_path: Optional[str] = None) -> Flask:
     # --------------------------------------- /api/live-readiness (Lab Framework)
     @app.get("/api/live-readiness")
     def live_readiness():
+        """For each stream: its state, its metrics, and whether it meets its gates."""
         report = {}
         for name, s in promo.all_streams().items():
             report[name] = {
@@ -175,6 +182,7 @@ def build_app(config_path: Optional[str] = None) -> Flask:
     # ------------------------------------------ /api/risk-status (Lab Framework)
     @app.get("/api/risk-status")
     def risk_status():
+        """Which risk limits are breached right now, if any."""
         st = risk.status()
         breached = []
         if st["killed"]:

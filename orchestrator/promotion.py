@@ -19,6 +19,7 @@ PROMOTION_STATES = ("shadow", "paper", "live")
 
 @dataclass
 class StreamGates:
+    """What a stream must reach before it can be promoted to live."""
     min_trades: int = 15
     min_wr_pct: float = 50.0
     min_pf: float = 1.5
@@ -26,6 +27,7 @@ class StreamGates:
 
 @dataclass
 class StreamMetrics:
+    """Running results for one stream. pnl is in percent; gross_loss is negative."""
     trades: int = 0
     wins: int = 0
     losses: int = 0
@@ -54,6 +56,7 @@ class PromotionGate:
     # -- public API -----------------------------------------------------------
 
     def register_stream(self, name: str, gates: StreamGates, initial_state: str = "shadow"):
+        """Add a stream (default: shadow). Does nothing if it already exists."""
         assert initial_state in PROMOTION_STATES, f"invalid state {initial_state}"
         with self._lock:
             if name not in self._state["streams"]:
@@ -66,6 +69,7 @@ class PromotionGate:
                 self._save_state()
 
     def record_trade(self, stream: str, pnl_pct: float):
+        """Count one closed trade towards the stream's metrics."""
         with self._lock:
             s = self._state["streams"].get(stream)
             if not s:
@@ -81,6 +85,7 @@ class PromotionGate:
             self._save_state()
 
     def is_ready_for_live(self, stream: str) -> bool:
+        """True when the stream meets all its gates. Reports only; promotion is a separate, deliberate call."""
         with self._lock:
             s = self._state["streams"].get(stream)
             if not s:
@@ -92,6 +97,7 @@ class PromotionGate:
                     and m.pf >= g["min_pf"])
 
     def promote(self, stream: str, to: str, reason: str = "gate-driven"):
+        """Move a stream to shadow, paper or live, and record why in its history."""
         assert to in PROMOTION_STATES, f"invalid state {to}"
         with self._lock:
             s = self._state["streams"].get(stream)
