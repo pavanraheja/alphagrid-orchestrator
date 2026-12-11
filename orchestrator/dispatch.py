@@ -15,6 +15,7 @@ from typing import Optional
 
 @dataclass
 class ExecutionRequest:
+    """What to place: the entry, plus optional stop-loss and take-profit in percent."""
     asset: str
     direction: str
     size: float
@@ -25,6 +26,7 @@ class ExecutionRequest:
 
 @dataclass
 class ExecutionResult:
+    """What happened: accepted with order ids, or not accepted with the error."""
     accepted: bool
     primary_id: Optional[str] = None
     sl_id: Optional[str] = None
@@ -80,6 +82,7 @@ class Dispatcher:
         self._adapter = adapter
 
     def dispatch(self, req: ExecutionRequest) -> ExecutionResult:
+        """Two-stage entry: place the entry, then its stops. If a stop fails, cancel the entry so nothing is left unprotected."""
         try:
             primary_id = self._adapter.place_primary(req)
         except Exception as e:
@@ -100,6 +103,7 @@ class Dispatcher:
         return ExecutionResult(True, primary_id=primary_id, sl_id=sl_id, tp_id=tp_id)
 
     def held_outside(self) -> set:
+        """Assets held on the account outside the orchestrator. Raises if it can't tell."""
         return self._adapter.held_outside()
 
     def kill_all(self) -> int:

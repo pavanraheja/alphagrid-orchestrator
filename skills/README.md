@@ -15,7 +15,7 @@ step in a skill is there because skipping it once cost something: the
 
 ```
  task comes in ("is this edge real?")
-   → main agent picks the agent  (strategy agent)
+   → main agent picks the agent  (analyst agent)
    → the agent loads the skill    (strategy test battery)
    → follows its steps, returns a verdict with numbers
    → main agent checks the verdict against the skill's "before calling it finished" list
@@ -30,7 +30,7 @@ files can use it. These were written for Claude Code.
 
 | Skill | Used by | What it decides |
 |---|---|---|
-| [Strategy test battery](strategy-test-battery/SKILL.md) | [Strategy agent](../agents/strategy-agent.md), [Validation tester](../agents/validation-tester.md) | Whether a strategy gets money: PASS / KILL / FAIL against criteria set before any result |
+| [Strategy test battery](strategy-test-battery/SKILL.md) | [Analyst agent](../agents/analyst-agent.md), [Validation tester](../agents/validation-tester.md) | Whether a strategy gets money: PASS / KILL / FAIL against criteria set before any result |
 
 ## Skills that stay on my Mac
 

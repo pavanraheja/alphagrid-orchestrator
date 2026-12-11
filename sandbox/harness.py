@@ -77,6 +77,7 @@ class SandboxAdapter(MockAdapter):
 
 @dataclass
 class CaseResult:
+    """One case's outcome: pass/fail, reward, what went wrong, and a step-by-step trace."""
     id: str
     title: str
     passed: bool
@@ -116,6 +117,7 @@ def _classify(expected, got):
 
 
 def run_case(case: dict) -> CaseResult:
+    """Replay one case against the real orchestrator (fake exchange) and grade what actually executed."""
     cfg = _merge(BASE_CONFIG, case.get("config"))
     for name, state in (case.get("streams") or {}).items():
         cfg["streams"].setdefault(name, {})["promotion_state"] = state
@@ -211,5 +213,6 @@ def _check_end_state(want, status, alerts, res):
 
 
 def load_cases(path: str) -> list:
+    """Read the cases from cases.yaml."""
     with open(path) as f:
         return yaml.safe_load(f)["cases"]
