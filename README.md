@@ -9,7 +9,15 @@ A production pattern for safely deploying autonomous decision systems that act o
 
 When a decision system can move money, send messages, allocate compute, or trigger any irreversible side-effect, you need a layer between the decision engine and execution. Otherwise a model bug becomes a wallet bug, a prompt regression becomes a compliance incident, a deploy becomes an outage.
 
-This is the orchestration layer pattern I extracted from AlphaGrid — the production system I built and ran to route signals from autonomous trading systems to live execution.
+## Where this fits
+
+```mermaid
+flowchart TD
+    G["Glasshouse<br/>a trading research desk"] --> A["AlphaGrid<br/>its agent infrastructure:<br/>agents propose, a person approves, gates enforce"]
+    A --> R["This repo<br/>the clean public version,<br/>with a fake exchange"]
+```
+
+[Glasshouse](https://glasshousedesk.com) is the desk I built and run. AlphaGrid is the agent infrastructure inside it: I built and ran it in production to route signals from autonomous strategies to live execution. This repo is the public version of that design and of what it taught me. The original production service was retired in December 2026.
 
 ## In one minute, no code
 
@@ -19,6 +27,7 @@ This is the orchestration layer pattern I extracted from AlphaGrid — the produ
 | [**Agents**](agents/README.md) | The AI agents that propose changes, what each one does, and why none of them can move money on its own |
 | [**Skills**](skills/README.md) | The written procedures those agents follow, like the test every strategy passes before it gets money |
 | [**Evals**](evals/README.md) | The 19 situations checked on every push, in plain English, and how each result is scored |
+| [**What we learned**](docs/LESSONS.md) | The lessons from running agents and testing strategies, on one page |
 | [**Incident log**](docs/INCIDENTS.md) | Every production mistake, what it cost, and what stops it now |
 | [**AGENTS.md**](AGENTS.md) | If you point your own AI agent at this repo: a map, the commands, and the rules the code must never break |
 
@@ -223,7 +232,7 @@ alerts:
 ## What this isn't
 
 - This is **not a trading bot.** It is an orchestration pattern. You can run trading strategies through it, content moderation, deployment automation, robotic control — anywhere autonomous decisions need a guarded path to action.
-- This is **not the production version** of AlphaGrid. The production version has more execution adapters, more strategy hooks, and more telemetry. Those stay in a private repo because exposing them publicly is a security risk for the running system.
+- This is **not the production version** of AlphaGrid. The production version has more execution adapters, more strategy hooks, and more telemetry. Those stay in a private repo because exposing them publicly is a security risk.
 - This is **not a framework.** It's a pattern. Read it, adapt it, replace anything that doesn't fit your domain.
 
 ## Background
