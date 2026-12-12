@@ -5,6 +5,9 @@ Humans: start with [README.md](README.md). This file is the short, precise versi
 
 ## What this is
 
+The public version of AlphaGrid, the agent infrastructure inside Glasshouse (a
+trading research desk). It runs against a fake exchange only.
+
 A safety layer between autonomous trading strategies and an exchange. Every
 signal passes three stages, in this order, and any stage can stop it:
 
@@ -24,7 +27,7 @@ The HTTP app in `orchestrator/main.py` wires them together.
 | `tests/` | Unit tests plus every sandbox case, run in CI. |
 | `config/example_config.yaml` | Every setting, commented. |
 | `examples/example_strategy.py` | A strategy sending signals to `localhost:8095`. |
-| `docs/` | `ARCHITECTURE.md` (how it fits together), `INCIDENTS.md` (mistakes → cases), `REPLAY_SANDBOX.md`, `DEMO.md`. |
+| `docs/` | `ARCHITECTURE.md` (how it fits together), `LESSONS.md` (what we learned), `INCIDENTS.md` (mistakes → cases), `REPLAY_SANDBOX.md`, `DEMO.md`. |
 | `evals/README.md` | Every eval in plain English. |
 | `agents/`, `skills/` | The agent team that works on strategies, described by role. Prompts are private. |
 
