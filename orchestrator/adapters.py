@@ -11,6 +11,7 @@ mechanics that should not live in a public template.
 """
 
 import itertools
+import uuid
 import logging
 from .dispatch import ExecutionAdapter, ExecutionRequest
 
@@ -19,9 +20,10 @@ log = logging.getLogger("orchestrator.adapters")
 
 
 class MockAdapter(ExecutionAdapter):
-    """In-memory, deterministic adapter. Use for tests and local demos."""
+    """In-memory adapter. Use for tests and local demos."""
 
     def __init__(self):
+        self._run = uuid.uuid4().hex[:4]  # order ids stay unique after a restart, as on a real exchange
         self._counter = itertools.count(1)
         self._open: dict[str, ExecutionRequest] = {}
         self._history: list[dict] = []
@@ -31,18 +33,18 @@ class MockAdapter(ExecutionAdapter):
         return set(self._outside)
 
     def place_primary(self, req: ExecutionRequest) -> str:
-        oid = f"mock-primary-{next(self._counter)}"
+        oid = f"mock-primary-{self._run}-{next(self._counter)}"
         self._open[oid] = req
         self._log({"type": "primary", "id": oid, "req": req.__dict__})
         return oid
 
     def place_sl(self, primary_id: str, sl_pct: float) -> str:
-        oid = f"mock-sl-{next(self._counter)}"
+        oid = f"mock-sl-{self._run}-{next(self._counter)}"
         self._log({"type": "sl", "id": oid, "primary": primary_id, "sl_pct": sl_pct})
         return oid
 
     def place_tp(self, primary_id: str, tp_pct: float) -> str:
-        oid = f"mock-tp-{next(self._counter)}"
+        oid = f"mock-tp-{self._run}-{next(self._counter)}"
         self._log({"type": "tp", "id": oid, "primary": primary_id, "tp_pct": tp_pct})
         return oid
 

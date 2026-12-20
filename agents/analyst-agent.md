@@ -7,7 +7,7 @@ data and overlapped. One agent, two modes.
 | Mode | Runs when | Returns |
 |---|---|---|
 | **Review** | A review checkpoint (every 10 trades, plus a review at 30 trades before putting more money in) · "what's working?" · a go/no-go before a simulated strategy trades real money | Table per strategy and asset (win rate, avg win/loss, profit factor, trades, net of fees) · change from baseline · top 3 findings · one recommendation |
-| **Propose** | A new filter or signal idea · a backtest to read · a result that looks too good · a finding that might apply to another strategy | The change, before → after · the data and expected effect · the exact code · which other strategies share the logic · **what result would prove it wrong** |
+| **Propose** | A new filter or signal idea · a backtest to read · a result that looks too good · a finding that might apply to another strategy | The change, before → after · the data and expected effect · the exact code · which other strategies share the logic · a [written prediction](README.md#every-proposal-carries-a-prediction): what should improve, what could get worse, **what result would prove it wrong**, and when to check |
 
 A brief can need both: review first, then propose from what it found.
 

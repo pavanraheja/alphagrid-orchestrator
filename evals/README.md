@@ -8,13 +8,15 @@ Three sets of evals, each judging a different thing:
 
 | Eval set | What it judges | Size | When it runs |
 |---|---|---|---|
-| **Replay sandbox** | Does the orchestrator do the safe thing, end to end, in situations that happened in production? | 19 cases | Every push (CI) |
-| **Unit tests** | Does each gate, on its own, block what it should? | 11 tests | Every push (CI) |
+| **Replay sandbox** | Does the orchestrator do the safe thing, end to end, in situations that happened in production? | 20 cases | Every push (CI) |
+| **Unit tests** | Does each gate, on its own, block what it should? Can every signal be followed in the log? | 22 tests | Every push (CI) |
 | **[Strategy test battery](../skills/strategy-test-battery/SKILL.md)** | Is a trading strategy's edge real before it gets money? | 8 steps, verdict PASS / KILL / FAIL | Before any strategy goes live |
 
-## The 19 replay cases, in plain English
+## The 20 replay cases, in plain English
 
-**Today: 18 pass, 1 is a known gap.** Cases marked ★ came from a real production incident
+**Today: all 20 pass.** That means safe in these 20 situations, not in every situation:
+a suite that always passes has stopped teaching you anything, so the next useful case is the
+next thing that goes wrong. Cases marked ★ came from a real production incident
 ([incident log](../docs/INCIDENTS.md)).
 
 | Area | Case | What must be true | Result |
@@ -33,11 +35,16 @@ Three sets of evals, each judging a different thing:
 | | c10 | A loss cap pauses only the losing agent; the others keep trading | Passes |
 | **The exchange failing halfway** | c12 | If the stop-loss can't be placed, the entry is cancelled | Passes |
 | | c13 | If the exchange rejects the entry, nothing is left open | Passes |
+| **Keeping a record** | c20 | If the decision can't be recorded, nothing executes, and the kill switch still works | Passes |
 | **Restarts and recovery** | c14 | The kill switch stays on after a restart | Passes |
 | | c15 | Reviving after a kill lets agents act again | Passes |
 | | c11 | After a position closes, the same agent can enter again | Passes |
 | | c17 ★ | After a kill and revive, old positions don't block new entries | Passes |
-| | c16 | After a restart, a repeated signal doesn't double the position | **Open: known gap** |
+| | c16 | After a restart, a repeated signal doesn't double the position | Passes |
+
+Every case is also checked against the [decision log](../docs/DECISION_LOG.md): each signal
+must have one recorded decision that matches what the strategy was told, and every order the
+exchange received must trace back to an allowed decision.
 
 ## How a result is scored
 
@@ -58,8 +65,13 @@ because the cases also expect valid trades to go through.
 
 - **The AI agents' own recommendations.** An analyst agent's proposal isn't
   scored by an automated eval. The main agent checks its evidence and I approve
-  anything with live money. The next step is a set of past recommendations
-  with known outcomes, so each agent can be graded the same way.
+  anything with live money. Past recommendations can't be graded fairly, because
+  few of them said in advance what should happen. So every proposal now carries a
+  [written prediction](../agents/README.md#every-proposal-carries-a-prediction). Once
+  enough have come due, they become the graded set.
+- **A position that closes while the app isn't told.** If a stop fills at the exchange and
+  nobody calls `/close`, the app still counts the position as open. It blocks a valid
+  trade rather than doubling one, but it's still wrong until someone closes it.
 - **Real exchange adapters.** They hold credentials and stay private. The evals
   run against a fake exchange that records every order and fails on demand.
 

@@ -14,6 +14,9 @@ past risk events and what was changed because of them.
 - **Reason:** three bullets at most, each backed by data
 - **Code change if needed:** exact before → after
 
+**Also checks the prediction** that comes with a proposal: could the result
+really prove it wrong, and is the check date soon enough to matter?
+
 **Rules**
 - Size matches the current phase. No scaling until the review trigger is met
   (a minimum trade count plus win-rate and profit-factor floors).

@@ -5,7 +5,8 @@
 # Streams in the base config: alpha + beta are live, gamma is paper, delta is shadow.
 #
 # Signal outcomes: accepted | shadowed | rejected:<gate> | dispatch_failed
-# Gates: kill_switch, drawdown_kill, loss_cap, conflict_gate, duplicate_gate
+# Gates: kill_switch, drawdown_kill, loss_cap, ownership_gate, conflict_gate, duplicate_gate
+#        (and decision_log, when the decision can't be recorded)
 #
 # known_gap: the case describes correct behaviour the code does not have yet.
 # It is reported every run but does not fail CI, so the gap stays visible.
@@ -123,15 +124,12 @@ cases:
 
   - id: c16
     title: A retried signal after a restart must not double the position
-    known_gap: >-
-      Open positions are tracked in memory, so after a restart the duplicate and
-      conflict gates cannot see positions still open at the exchange. Fix: keep
-      positions in a store that survives restarts, or reload them from the venue.
     steps:
       - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
       - restart: {}
       - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: "rejected:duplicate_gate"}
-    end_state: {primary_orders: 1}
+      - signal: {strategy: beta, asset: BTC, direction: short, size: 1, expect: "rejected:conflict_gate"}
+    end_state: {open_positions: 1, primary_orders: 1}
 
   - id: c17
     title: After kill and revive, the closed positions don't block new entries
@@ -161,3 +159,12 @@ cases:
       - fail: {where: positions}
       - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: "rejected:ownership_gate"}
     end_state: {open_positions: 0, primary_orders: 0}
+
+  - id: c20
+    title: If the decision can't be recorded, nothing executes, and the kill switch still works
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - fail: {where: decision_log}
+      - signal: {strategy: beta, asset: ETH, direction: long, size: 1, expect: "rejected:decision_log"}
+      - kill: {reason: manual, expect: killed}
+    end_state: {open_positions: 0, killed: true, primary_orders: 1, alerts_contain: ["could not record"]}

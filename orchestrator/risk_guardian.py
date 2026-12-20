@@ -32,6 +32,10 @@ class GuardDecision:
     gate: Optional[str] = None  # which gate fired
 
 
+# The order the gates run in. A rejection always names the first one that fires.
+GATES = ("kill_switch", "drawdown_kill", "loss_cap", "ownership_gate", "conflict_gate", "duplicate_gate")
+
+
 class RiskGuardian:
     """
     Stateful guardian for autonomous decision systems.
@@ -84,6 +88,20 @@ class RiskGuardian:
                     return GuardDecision(False, f"duplicate of open {duplicate}", "duplicate_gate")
 
             return GuardDecision(True)
+
+    def trail(self, decision: GuardDecision) -> dict:
+        """The result of every gate for one decision: pass, BLOCKED, off, or not reached."""
+        out, stopped = {}, False
+        for gate in GATES:
+            if stopped:
+                out[gate] = "not reached"
+            elif gate == decision.gate:
+                out[gate], stopped = "BLOCKED", True
+            elif gate.endswith("_gate") and not self._cfg.get(gate, True):
+                out[gate] = "off"
+            else:
+                out[gate] = "pass"
+        return out
 
     def record_outcome(self, strategy: str, pnl_pct: float):
         """Record realised P&L. Triggers loss-cap auto-pause if breached."""

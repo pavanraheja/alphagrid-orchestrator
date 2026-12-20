@@ -21,7 +21,9 @@ flowchart TB
         PG["Promotion gate<br/>shadow → paper → live"]
         RG["Risk guardian<br/>6 gates"]
         DP["Dispatcher<br/>two-stage entry"]
+        LOG[("Decision log<br/>every signal, every check")]
         PG --> RG --> DP
+        PG & RG & DP -.-> LOG
     end
     ME <--> MAIN
     MAIN -->|approved change| PG
@@ -33,7 +35,7 @@ flowchart TB
     classDef guard fill:#FBEADC,color:#14213D,stroke:#B4520F
     class ME person
     class MAIN,AN,RA,VT,MA agent
-    class PG,RG,DP guard
+    class PG,RG,DP,LOG guard
 ```
 
 | Layer | Question it answers | Runs when | Can it move money? |
@@ -44,7 +46,9 @@ flowchart TB
 
 **The key point:** safety does not depend on the agents behaving. An agent can
 be wrong, and a person can approve something wrong. The orchestrator still
-checks every signal, whoever approved the strategy that sent it.
+checks every signal, whoever approved the strategy that sent it. And it writes
+down every decision before acting on it, so "why did that happen?" has an
+answer: see the [decision log](DECISION_LOG.md).
 
 ## What each agent does
 
@@ -72,7 +76,7 @@ sequenceDiagram
     participant Orch as Orchestrator
     Me->>Main: "Should we add this filter?"
     Main->>AN: brief + that strategy's filter history
-    AN-->>Main: change, before → after, data, expected effect
+    AN-->>Main: change, before → after, data, written prediction
     Main->>RA: the proposal, asked to argue against it
     RA-->>Main: go / no-go, with numbers
     Main->>VT: test the change (strategy test battery)
@@ -83,6 +87,7 @@ sequenceDiagram
     Main->>Orch: deploy in shadow
     Note over Orch: shadow → paper → live, only when its numbers clear the gate
     Orch->>Orch: six gates on every signal, from then on
+    Main->>AN: on the check date: was the prediction right?
 ```
 
 Two things connect the agents, and neither is the agents talking to each other:
