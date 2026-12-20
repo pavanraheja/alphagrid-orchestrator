@@ -80,7 +80,7 @@ the analyst agent writes down what it expects *before* anything changes:
 
 | Field | Example (made up) |
 |---|---|
-| **Change** | Skip entries when the spread is above 1.2% |
+| **Change** | Skip entries in the hour after a major news release |
 | **Should improve** | Average result per trade, after costs |
 | **Could get worse** | Fewer trades, so a slower review |
 | **Wrong if** | No improvement after 30 trades |
