@@ -73,6 +73,23 @@ flowchart TB
 5. **New strategies start in shadow.** Nothing goes live without passing the test
    battery and the orchestrator's promotion gate.
 
+## Every proposal carries a prediction
+
+Agents, like people, are good at explaining a result after they've seen it. So
+the analyst agent writes down what it expects *before* anything changes:
+
+| Field | Example (made up) |
+|---|---|
+| **Change** | Skip entries when the spread is above 1.2% |
+| **Should improve** | Average result per trade, after costs |
+| **Could get worse** | Fewer trades, so a slower review |
+| **Wrong if** | No improvement after 30 trades |
+| **Check on** | A trade count or a date, set now |
+
+On the check date the main agent marks it **right** or **wrong**, with no "partly",
+and records it, whichever way it went. Each failed prediction is kept: it stops the
+same idea being proposed again, and the whole list becomes the test that grades the agent.
+
 ## Scheduled agents and watchdogs
 
 Some agents run on a schedule instead of on request: nightly reviews, a
@@ -90,6 +107,7 @@ schedules and scripts are on my Mac.
 | How the agent team is organised, each agent's role and rules | **Public**, this folder |
 | The strategy test method | **Public**, [`skills/strategy-test-battery`](../skills/strategy-test-battery/SKILL.md) |
 | What a skill is, and the private skills described by role | **Public**, [`skills/README.md`](../skills/README.md) |
+| The record of every decision | **Public** as code and format, [`docs/DECISION_LOG.md`](../docs/DECISION_LOG.md) |
 | Every eval in plain English | **Public**, [`evals/README.md`](../evals/README.md) |
 | Agent prompts and memory files | On my Mac: they hold strategy parameters and past results |
 | Strategy code, production exchange adapters | On my Mac: credentials and the edge itself |

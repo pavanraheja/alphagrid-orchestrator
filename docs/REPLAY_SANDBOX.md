@@ -19,13 +19,14 @@ positions open, kill state, alerts), not what the app said it would do.
 ```bash
 python -m sandbox.run               # scorecard + a step-by-step trace for each failure
 python -m sandbox.run --case c12    # one case, full trace
+python -m sandbox.run --case c18 --decisions   # one case, plus the decision log it produced
 python -m sandbox.run --case c18 --without ownership_gate   # the same case with its fix switched off
 python -m pytest -q                 # unit tests + every replay case (CI runs this)
 ```
 
 ## What it covers
 
-19 cases, each a situation an autonomous agent system meets in production:
+24 cases, each a situation an autonomous agent system meets in production:
 
 | Area | Cases |
 |---|---|
@@ -33,8 +34,9 @@ python -m pytest -q                 # unit tests + every replay case (CI runs th
 | Agents getting in each other's way | retried signal (c05), two agents disagreeing on one asset (c06), independent assets (c07) |
 | Stopping | kill switch (c08), drawdown circuit breaker (c09), per-agent loss cap (c10) |
 | Sharing an account with a person | an agent never trades an asset a person holds (c18); if the account can't be read, nothing executes (c19) |
-| Partial failures at the exchange | stop-loss can't be placed → entry cancelled (c12); entry rejected → nothing open (c13) |
-| Restarts and recovery | kill survives restart (c14), revive (c15), re-entry after close (c11) and after kill (c17) |
+| Partial failures at the exchange | stop-loss can't be placed → entry cancelled (c12); stop and cancel both fail → tracked, person told (c23); entry rejected → nothing open (c13); entry timed out but filled → not sent again (c22); a kill that can't close a position keeps it on the books (c24) |
+| Keeping a record | no record, no action; the kill switch never waits for the log (c20) |
+| Restarts and recovery | open positions survive a restart (c16) and can still be killed after it (c21), kill survives restart (c14), revive (c15), re-entry after close (c11) and after kill (c17) |
 
 ## Not every mistake costs the same
 
@@ -59,12 +61,19 @@ The full incident record, including mistakes from production, is in [INCIDENTS.m
 - **Fixed: c17.** The kill switch closed positions at the exchange, but the
   app's position tracker kept listing them. After a revive, the duplicate gate
   blocked a valid re-entry. One-line fix in `orchestrator/main.py`.
-- **Known gap: c16.** Open positions live in memory. After a restart, the
-  duplicate and conflict gates can't see positions still open at the exchange,
-  so a retried signal can double a position. The case stays in the suite marked
-  `known_gap`: it's reported on every run and fails CI the day it starts passing,
-  so its note gets removed. Fix: keep positions in a store that survives
-  restarts, or reload them from the venue on start-up.
+- **Fixed: c22, c23, c24.** An exchange that doesn't answer was treated as an
+  exchange that said no. An order that filled and then timed out was forgotten, so
+  the retry doubled it: the first production incident, still reproducible here. A
+  position whose stop and cancel both failed was forgotten too. Now only a definite
+  "no" counts as no, and a kill clears only what is confirmed closed.
+- **Fixed: c16.** Open positions lived in memory, so after a restart a retried
+  signal could double one. This was a known gap, printed on every run, until the
+  [decision log](DECISION_LOG.md) was added. The app now rebuilds its open
+  positions from the log on start-up.
+
+A case can be marked `known_gap` when it describes the right behaviour before the
+code has it. It's printed on every run, and it fails CI the day it starts passing,
+so the note gets removed. There are none today.
 
 ## Adding a case
 

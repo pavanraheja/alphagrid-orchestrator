@@ -24,10 +24,16 @@ class ExecutionRequest:
     metadata: Optional[dict] = None
 
 
+class OrderRejected(Exception):
+    """The exchange said no, so nothing is open. Adapters raise this only when they are sure."""
+
+
 @dataclass
 class ExecutionResult:
-    """What happened: accepted with order ids, or not accepted with the error."""
+    """What happened: accepted with order ids, or not accepted with the error.
+    unknown=True: the order may be open at the exchange (a timeout, or a cancel that failed)."""
     accepted: bool
+    unknown: bool = False
     primary_id: Optional[str] = None
     sl_id: Optional[str] = None
     tp_id: Optional[str] = None
@@ -42,7 +48,10 @@ class ExecutionAdapter(ABC):
 
     @abstractmethod
     def place_primary(self, req: ExecutionRequest) -> str:
-        """Return primary order id. Idempotent on retry via metadata.idempotency_key."""
+        """Return primary order id. Raise OrderRejected if the exchange definitely refused it;
+        any other error (a timeout, a dropped connection) is treated as "it may have filled".
+        metadata.signal_id is unique per signal: send it as the client order id, so the
+        order can be found again even if its answer was lost."""
 
     @abstractmethod
     def place_sl(self, primary_id: str, sl_pct: float) -> str:
@@ -56,9 +65,10 @@ class ExecutionAdapter(ABC):
     def cancel(self, order_id: str) -> bool: ...
 
     @abstractmethod
-    def close_all(self) -> int:
-        """Emergency-close the positions this orchestrator opened. Returns count closed.
-        Must never touch positions it did not open (see held_outside)."""
+    def close_all(self, positions: list) -> list:
+        """Emergency-close these positions (each has signal_id and primary_id; primary_id is
+        None if the order's answer was lost). Return the signal_ids now confirmed flat.
+        Must never touch positions it was not given (see held_outside)."""
 
     def held_outside(self) -> set:
         """Assets the account holds that this orchestrator did not open
@@ -76,6 +86,7 @@ class Dispatcher:
     Stage 1: place primary order.
     Stage 2: place SL and TP orders (independently, can be retried).
     If stage 2 fails, primary is cancelled to avoid orphan positions.
+    If the outcome can't be known, the result says so and the caller treats it as open.
     """
 
     def __init__(self, adapter: ExecutionAdapter):
@@ -85,8 +96,10 @@ class Dispatcher:
         """Two-stage entry: place the entry, then its stops. If a stop fails, cancel the entry so nothing is left unprotected."""
         try:
             primary_id = self._adapter.place_primary(req)
-        except Exception as e:
+        except OrderRejected as e:
             return ExecutionResult(False, error=f"primary failed: {e}")
+        except Exception as e:  # no answer is not a no: it may have filled (sandbox case c22)
+            return ExecutionResult(False, unknown=True, error=f"no answer for the entry: {e}")
 
         sl_id = tp_id = None
         try:
@@ -96,7 +109,13 @@ class Dispatcher:
                 tp_id = self._adapter.place_tp(primary_id, req.tp_pct)
         except Exception as e:
             # Stage 2 failed — cancel primary to avoid orphan.
-            self._adapter.cancel(primary_id)
+            try:
+                cancelled = self._adapter.cancel(primary_id)
+            except Exception:
+                cancelled = False
+            if not cancelled:  # open and unprotected (sandbox case c23)
+                return ExecutionResult(False, unknown=True, primary_id=primary_id,
+                                       error=f"stage-2 failed and the entry could not be cancelled: {e}")
             return ExecutionResult(False, primary_id=primary_id,
                                    error=f"stage-2 failed, primary cancelled: {e}")
 
@@ -106,6 +125,6 @@ class Dispatcher:
         """Assets held on the account outside the orchestrator. Raises if it can't tell."""
         return self._adapter.held_outside()
 
-    def kill_all(self) -> int:
-        """Emergency: close everything immediately."""
-        return self._adapter.close_all()
+    def kill_all(self, positions: list) -> list:
+        """Emergency: close these positions now. Returns the signal_ids confirmed flat."""
+        return self._adapter.close_all(positions)

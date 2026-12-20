@@ -4,6 +4,7 @@ Run every replay case and print a scorecard plus a trace for each failure.
 
     python -m sandbox.run                 # all cases
     python -m sandbox.run --case c12      # one case, full trace
+    python -m sandbox.run --case c18 --decisions   # ...plus the decision log it produced
     python -m sandbox.run --report sandbox/report.md
     python -m sandbox.run --case c18 --without ownership_gate   # replay an incident with its fix switched off
 
@@ -26,6 +27,8 @@ def main() -> int:
     ap.add_argument("--cases", default=os.path.join(HERE, "cases.yaml"))
     ap.add_argument("--case", help="run one case id and show its full trace")
     ap.add_argument("--report", help="write a markdown report to this path")
+    ap.add_argument("--decisions", action="store_true",
+                    help="with --case: print the decision log the case produced, in plain English")
     ap.add_argument("--without", metavar="GATE",
                     help="switch one gate off (ownership_gate, conflict_gate, duplicate_gate) to see what it prevents")
     args = ap.parse_args()
@@ -47,6 +50,8 @@ def main() -> int:
         if not r.passed or args.case:
             lines += [f"            {t}" for t in r.trace]
             lines += [f"            ! {kind}: {msg}" for kind, msg in r.failures]
+            if args.case and args.decisions:
+                lines += ["", "what the decision log recorded:"] + [f"  {t}" for t in r.decisions]
             if r.known_gap:
                 lines.append(f"            gap: {r.known_gap}")
 

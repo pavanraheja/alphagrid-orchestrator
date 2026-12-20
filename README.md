@@ -26,8 +26,10 @@ flowchart TD
 | [**Architecture**](docs/ARCHITECTURE.md) | The three layers (a person decides, agents think, the orchestrator enforces), how one change flows through them, and why several agents instead of one |
 | [**Agents**](agents/README.md) | The AI agents that propose changes, what each one does, and why none of them can move money on its own |
 | [**Skills**](skills/README.md) | The written procedures those agents follow, like the test every strategy passes before it gets money |
-| [**Evals**](evals/README.md) | The 19 situations checked on every push, in plain English, and how each result is scored |
+| [**Three stories**](docs/STORIES.md) | What went wrong, what I decided and what changed, each in under a minute. Start here if you read one page |
+| [**Evals**](evals/README.md) | The 24 situations checked on every push, in plain English, and how each result is scored |
 | [**What we learned**](docs/LESSONS.md) | The lessons from running agents and testing strategies, on one page |
+| [**Decision log**](docs/DECISION_LOG.md) | How to see why any signal was allowed or blocked, and what happened next |
 | [**Incident log**](docs/INCIDENTS.md) | Every production mistake, what it cost, and what stops it now |
 | [**AGENTS.md**](AGENTS.md) | If you point your own AI agent at this repo: a map, the commands, and the rules the code must never break |
 
@@ -38,13 +40,18 @@ No exchange, no keys, nothing real executes. Three commands:
 ```bash
 git clone https://github.com/pavanraheja/alphagrid-orchestrator && cd alphagrid-orchestrator
 python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt pytest
-python -m sandbox.run      # 19 scenarios, built from production failure modes, replayed through the real app
+python -m sandbox.run      # 24 scenarios, built from production failure modes, replayed through the real app
 ```
 
-What you should see: a scorecard ending in `passed 18/19   known gaps 1   new failures 0`.
-The one known gap is printed step by step on purpose (positions held in memory are
-lost on restart, so a retried signal after a restart can double a position). It stays
-visible until it's fixed, rather than being hidden from the score.
+What you should see: a scorecard ending in `passed 24/24   known gaps 0   new failures 0`.
+That means safe in these 24 situations, not in every situation. What isn't covered is listed
+in [evals/README.md](evals/README.md#what-the-evals-dont-cover-yet).
+
+To see why each signal in a scenario was allowed or blocked, add `--decisions`:
+
+```bash
+python -m sandbox.run --case c18 --decisions
+```
 
 Then, in this order:
 
@@ -63,9 +70,9 @@ Three things happen the moment you put an autonomous system in production:
 
 1. **A small failure becomes an unbounded one.** The decision engine doesn't know its blast radius — it just emits signals. Without a guarded layer, one bad signal can blow through the day's risk budget.
 2. **Promotion becomes ad-hoc.** Once you have more than one strategy, the question of "is this one ready for live?" stops having an obvious answer. People start eyeballing it. People are bad at this.
-3. **Audits become impossible.** When something does go wrong, you need to know exactly which signal fired, which gate it passed, which gate it failed, and what executed. If that telemetry isn't built in from day one, you don't get to add it after the incident.
+3. **Audits become impossible.** When something does go wrong, you need to know exactly which signal fired, which gate it passed, which gate it failed, and what executed. If that telemetry isn't built in from day one, the incident you need it for is already lost. (This repo missed it at first: [story 3](docs/STORIES.md).)
 
-This pattern handles all three. It's small (one Flask service, ~300 lines of pattern code), opinionated about safety, and deliberately boring.
+This pattern handles all three. It's small (one Flask service, about 1,000 lines), opinionated about safety, and deliberately boring.
 
 ## What's in here
 
@@ -76,6 +83,7 @@ alphagrid-orchestrator/
 │   ├── risk_guardian.py   Drawdown-kill, loss caps, conflict + duplicate guards
 │   ├── promotion.py       Staged-promotion gate (shadow → paper → live)
 │   ├── dispatch.py        Two-stage entry; execution adapter interface
+│   ├── decision_log.py    One permanent record per signal: asked, checked, decided, done
 │   ├── adapters.py        MockAdapter for demos and tests
 │   └── alerts.py          Telegram alert dispatcher
 ├── examples/
@@ -83,10 +91,12 @@ alphagrid-orchestrator/
 ├── config/
 │   └── example_config.yaml
 ├── sandbox/
-│   ├── cases.yaml         19 replay scenarios, 4 from real incidents
+│   ├── cases.yaml         24 replay scenarios, 5 from real incidents
 │   ├── harness.py         Replays a case through the real app; fake exchange
 │   └── run.py             Scorecard + step-by-step trace per failure
 ├── docs/
+│   ├── STORIES.md         Three stories: what went wrong, what I decided, what changed
+│   ├── DECISION_LOG.md    How to follow one signal from request to result
 │   ├── REPLAY_SANDBOX.md  How the sandbox grades what actually happened
 │   ├── ARCHITECTURE.md    Three layers, how agents connect, why several agents
 │   ├── INCIDENTS.md       Every production mistake → the case that now guards it
@@ -101,6 +111,7 @@ alphagrid-orchestrator/
 │   └── strategy-test-battery/SKILL.md
 ├── tests/
 │   ├── test_risk_guardian.py
+│   ├── test_decision_log.py
 │   └── test_sandbox.py    Every replay case runs in CI
 ├── .github/workflows/tests.yml   CI: tests + sandbox scorecard on every push
 ├── AGENTS.md              For AI agents: map, commands, rules that must not break
@@ -118,11 +129,12 @@ alphagrid-orchestrator/
 | How an agent earns the right to act | [`orchestrator/promotion.py`](orchestrator/promotion.py): shadow → paper → live |
 | How an entry stays safe if the exchange fails halfway | [`orchestrator/dispatch.py`](orchestrator/dispatch.py): two-stage entry, cancel on failure |
 | The fake exchange used in demos and tests | [`orchestrator/adapters.py`](orchestrator/adapters.py) |
+| Why one signal was allowed or blocked | [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) → [`orchestrator/decision_log.py`](orchestrator/decision_log.py) |
 | Alerts | [`orchestrator/alerts.py`](orchestrator/alerts.py) |
 | The replay sandbox: scenarios, grader, scorecard | [`docs/REPLAY_SANDBOX.md`](docs/REPLAY_SANDBOX.md) → [`sandbox/cases.yaml`](sandbox/cases.yaml) → [`sandbox/harness.py`](sandbox/harness.py) |
 | Every production mistake and what now stops it | [`docs/INCIDENTS.md`](docs/INCIDENTS.md) |
 | How to present this in 7 minutes | [`docs/DEMO.md`](docs/DEMO.md) |
-| Tests | [`tests/test_risk_guardian.py`](tests/test_risk_guardian.py) (gates) · [`tests/test_sandbox.py`](tests/test_sandbox.py) (every replay case) |
+| Tests | [`tests/test_risk_guardian.py`](tests/test_risk_guardian.py) (gates) · [`tests/test_decision_log.py`](tests/test_decision_log.py) (the record) · [`tests/test_sandbox.py`](tests/test_sandbox.py) (every replay case) |
 | CI runs and the sandbox scorecard | [Actions](https://github.com/pavanraheja/alphagrid-orchestrator/actions/workflows/tests.yml) → latest run → summary |
 | A sample upstream agent | [`examples/example_strategy.py`](examples/example_strategy.py) |
 | Every eval in plain English, and how results are scored | [`evals/README.md`](evals/README.md) |
@@ -138,8 +150,10 @@ flowchart LR
     P -->|not live| SH["Observed only<br/>(never executes)"]
     P -->|live| R{"Risk guardian<br/>1 kill switch<br/>2 drawdown breaker<br/>3 per-agent loss cap<br/>4 ownership<br/>5 conflict<br/>6 duplicate"}
     R -->|any gate fails| RJ["Rejected + alert<br/>(with the gate's name)"]
-    R -->|all pass| D["Dispatcher<br/>entry, then stop + target;<br/>cancel entry if they fail"]
+    P & R -.->|every decision| L[("Decision log<br/>written before any order;<br/>no record, no action")]
+    R -->|all pass| D["Dispatcher<br/>entry, then stop + target;<br/>cancel entry if they fail;<br/>no answer = treat as open"]
     D --> A["Execution adapter<br/>(fake exchange here;<br/>real venue in production)"]
+    D -.->|result| L
     D --> AL["Alerts: entry, close, error"]
 ```
 
@@ -163,7 +177,7 @@ python examples/example_strategy.py
 
 ## Replay sandbox: every incident becomes a case
 
-Unit tests check one gate at a time. The replay sandbox runs 19 scenarios
+Unit tests check one gate at a time. The replay sandbox runs 24 scenarios
 through the whole app (retried signals, two agents disagreeing, a
 person and an agent on one account, kill and restart, an exchange that fails
 halfway through an entry) against a fake exchange, and grades what actually
@@ -188,8 +202,7 @@ python -m sandbox.run --case c18                            # after: blocked by 
 ```
 
 The full record of what went wrong, what it cost and what now stops it is in
-[docs/INCIDENTS.md](docs/INCIDENTS.md). One gap is still open and printed on
-every run (positions held in memory are lost on restart). How the grader works:
+[docs/INCIDENTS.md](docs/INCIDENTS.md). How the grader works:
 [docs/REPLAY_SANDBOX.md](docs/REPLAY_SANDBOX.md).
 
 ## Configuration
@@ -226,7 +239,7 @@ alerts:
 
 - **Manual promotion overrides.** Every promotion is gate-driven. If someone wants to skip a gate, they edit the config and the change is logged — there is no command to bypass.
 - **Execution adapter coupling.** The orchestrator does not know about Binance, your wallet, or your message queue. It speaks to an `ExecutionAdapter` interface. The reference implementation is `MockAdapter`. Production adapters are out of scope for this repo (and stay private for security).
-- **Hidden state.** Risk guardian state, promotion state, and outcome history are stored in JSON on disk after every change. If the process dies, recovery is straightforward.
+- **Hidden state.** Risk guardian state, promotion state, and every decision are stored on disk as they happen, and open positions are rebuilt from the decision log on start-up. If the process dies, recovery is straightforward.
 - **A clever architecture.** This is one Flask service, a handful of small modules, and a few hundred lines of pattern code. The cleverness is in the discipline of what's gated, not in the code.
 
 ## What this isn't
