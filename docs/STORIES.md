@@ -33,11 +33,12 @@ told. The mistake was believing that "no answer" means "it didn't happen".
 **What I decided.** Treat a repeated signal as a risk, not a convenience. Better to miss a
 valid trade than to double a position, because the two mistakes don't cost the same.
 
-**What changed.** A repeated signal is blocked while the first position is open. The
-scoring follows the same logic: a harmful action that gets through scores −1, and a valid
-one that gets blocked scores 0.
+**What changed.** If the exchange doesn't answer, the order counts as open, the retry is
+blocked, and I get an alert to check. This repo's first test only covered a simple
+retry. A later review replayed the timeout itself and the order still doubled, so that is
+now fixed and tested too.
 
-**See it.** `python -m sandbox.run --case c05`
+**See it.** `python -m sandbox.run --case c22`
 
 ## 3. The audit trail that wasn't there
 
@@ -46,15 +47,16 @@ which check stopped it, and what executed. In December 2026 I had an AI agent te
 against the code: send four signals, then look for the record. There wasn't one. Rejections sent
 an alert, and then the detail was gone.
 
-**Why it mattered.** The tests were passing. None of them was asking this question, so nothing would have shown the gap until the day I needed the answer.
+**Why it mattered.** The tests were passing. None of them was asking this question,
+so nothing would have shown the gap until the day I needed the answer.
 
 **What I decided.** I looked at tracing products and chose a plain text file, because
 at this size anyone can open it. The harder choice was what to do when the record can't
 be written. I chose **no record, no action**. The kill switch is the one exception:
-stopping never waits.
+stopping never waits for the record.
 
-**What changed.** Every signal now has an id and a full record. It also closed the last
-known gap in the repo: the app used to forget its open positions after a restart, and
+**What changed.** Every signal now has an id and a full record. It also closed a
+known gap: the app used to forget its open positions after a restart, and
 now it rebuilds them from the log.
 
 **See it.** `python -m sandbox.run --case c18 --decisions`, then

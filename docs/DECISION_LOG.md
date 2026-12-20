@@ -14,7 +14,8 @@ flowchart LR
 
 ## What it looks like
 
-One command replays a real incident and prints the log it left behind:
+One command replays a real incident and prints the log it left behind. This is the first of
+its three signals:
 
 ```bash
 python -m sandbox.run --case c18 --decisions
@@ -42,10 +43,10 @@ on that account, so the signal stopped there.
    isn't sent (sandbox case c20). The kill switch is the exception: stopping never
    waits for paperwork.
 2. **Lines are added, never edited.** A correction is a new line.
-3. **An unknown result counts as open.** If the app stops between sending an order and
-   hearing back, the log shows an allowed signal with no result. On restart the app
-   treats that position as open, sends an alert, and waits for a person to check the
-   exchange. Guessing wrong the other way could double a position.
+3. **An unknown result counts as open.** If an order times out, or the app stops before
+   hearing back, nobody knows whether it filled. The app treats the position as open,
+   sends an alert, and waits for a person to check the exchange (cases c22, c23).
+   Guessing wrong the other way could double a position.
 
 ## It also fixed a restart bug
 
@@ -58,9 +59,11 @@ close, so the app now rebuilds its positions from it (sandbox case c16).
 | You want | Do this |
 |---|---|
 | The last 20 signals, in plain English | `python -m orchestrator.decision_log` |
-| One signal, start to finish | `python -m orchestrator.decision_log --id 6ff6b8b4` |
-| The same over HTTP, as JSON | `GET /decisions` or `GET /decisions?id=6ff6b8b4` |
+| One signal, start to finish | `python -m orchestrator.decision_log --id <signal_id>` |
+| The same over HTTP, as JSON | `GET /decisions` or `GET /decisions?id=<signal_id>` |
 | The log a sandbox case produced | `python -m sandbox.run --case c18 --decisions` |
+
+The first three read the running app's log. Sandbox runs use their own and don't add to it.
 
 The `signal_id` is also in the app's reply to the strategy, so both sides can refer
 to the same decision.
@@ -73,9 +76,9 @@ to the same decision.
 | `event` | Fields | Written |
 |---|---|---|
 | `decision` | `id`, `strategy`, `asset`, `direction`, `size`, `verdict` (`allowed` / `rejected` / `shadowed`), `gate`, `reason`, `checks` | Before any order |
-| `execution` | `id`, `result` (`filled` / `failed`), `primary_id`, `sl_id`, `tp_id`, `error` | After the exchange answers |
+| `execution` | `id`, `result` (`filled` / `failed` / `unknown`), `primary_id`, `sl_id`, `tp_id`, `error` | After the exchange answers |
 | `close` | `id`, `primary_id`, `pnl_pct` | When a position closes |
-| `kill` | `reason`, `closed`, `signal_ids` | After everything is closed |
+| `kill` | `reason`, `closed` and `still_open` (lists of signal ids) | After the exchange has been told to close |
 | `revive` | none | When a person lifts the kill switch |
 
 In `checks`, each gate is `pass`, `BLOCKED`, `not reached` (an earlier gate had already
@@ -84,6 +87,8 @@ stopped it) or `off` (switched off in the config). Code:
 
 ## What it doesn't do
 
+- It has no login. The app only listens on your own machine unless you set `HOST`; before
+  exposing it, put it behind something that checks who is asking.
 - It doesn't rotate or compress the file. At a few signals a day that's fine. A busy
   system would move old lines to a database.
 - It records what the orchestrator decided, not how a strategy or an AI agent came up

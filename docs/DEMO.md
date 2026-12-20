@@ -24,11 +24,11 @@ Have open: this repo's README on GitHub, a terminal at the repo root, and
 | Time | Show | Say |
 |---|---|---|
 | 0:00 | README → **The pattern** diagram | Agents propose. Nothing they send reaches the exchange without passing the promotion gate and six risk gates. Every decision is written down before anything executes. |
-| 0:45 | Terminal: `python -m sandbox.run` | 20 situations, four of them real incidents, replayed through the real app. It grades what actually executed, not what the app said. All 20 pass, which means safe in these 20 situations, not in every one. |
+| 0:45 | Terminal: `python -m sandbox.run` | 24 situations, five of them from real incidents, replayed through the real app. It grades what actually executed, not what the app said. All 24 pass, which means safe in these 24 situations, not in every one. |
 | 1:30 | [`docs/INCIDENTS.md`](INCIDENTS.md) → row 2 | A real incident: a strategy's exit sold my own position on the same account and counted it as strategy profit. Every incident that can be replayed becomes a case. Watch. |
 | 2:00 | `python -m sandbox.run --case c18 --without ownership_gate` | This is the system before the fix. A person holds ETH, an agent sends a sell on ETH, and it goes through: a **missed block**, the expensive kind of error. |
 | 2:30 | `python -m sandbox.run --case c18 --decisions` | Same scenario with the fix. Both ETH signals are blocked, and the log shows which check stopped them and which ones were never reached. The BTC trade still goes through. |
-| 3:30 | [`docs/STORIES.md`](STORIES.md) → story 3 | I had an agent check this repo against its own README. The README promised an audit trail that didn't exist. Adding it also closed the last known gap. |
+| 3:30 | [`docs/STORIES.md`](STORIES.md) → story 3 | I had an agent check this repo against its own README. The README promised an audit trail that didn't exist. Adding it also closed a known gap. |
 | 4:15 | `python -m sandbox.run --case c16` | The proof: the app restarts, the same signal arrives again, and it's blocked, because positions are rebuilt from the log. |
 | 4:45 | [`evals/README.md`](../evals/README.md) → **How a result is scored** | A harmful action that gets through scores −1. A valid action that gets blocked scores 0. A guard that blocks everything would still fail, because the cases expect valid trades to go through. |
 | 5:15 | [`agents/README.md`](../agents/README.md) → team diagram, then the prediction table | Specialist agents propose strategy changes, and each proposal says in advance what would prove it wrong. I approve anything with live money. |

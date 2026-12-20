@@ -25,7 +25,7 @@ The HTTP app in `orchestrator/main.py` wires them together. Every decision is wr
 |---|---|
 | `orchestrator/` | The code that runs on every signal. Start at `main.py` → `signal_in()`. |
 | `orchestrator/adapters.py` | `MockAdapter`: a fake exchange for demos and tests. Real adapters are private. |
-| `sandbox/` | Replay sandbox: `cases.yaml` (20 scenarios), `harness.py` (runs one), `run.py` (scorecard). |
+| `sandbox/` | Replay sandbox: `cases.yaml` (24 scenarios), `harness.py` (runs one), `run.py` (scorecard). |
 | `tests/` | Unit tests plus every sandbox case, run in CI. |
 | `config/example_config.yaml` | Every setting, commented. |
 | `examples/example_strategy.py` | A strategy sending signals to `localhost:8095`. |
@@ -37,8 +37,8 @@ The HTTP app in `orchestrator/main.py` wires them together. Every decision is wr
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                                   # 42 pass
-python -m sandbox.run                                 # scorecard: 20/20 pass, score +20.0 of a possible +20.0
+python -m pytest -q                                   # 49 pass
+python -m sandbox.run                                 # scorecard: 24/24 pass, score +24.0 of a possible +24.0
 python -m sandbox.run --case c18                      # one case, full trace
 python -m sandbox.run --case c18 --decisions          # one case, plus the decision log it produced
 python -m orchestrator.decision_log                   # read the running app's log in plain English
@@ -53,10 +53,11 @@ even if the tests were edited to pass.
 
 - **Fail closed.** If the account can't be read, block the signal (`held_outside()` raises → guardian gets `None` → reject). Never assume "nothing held".
 - **Nothing executes unless the stream is `live`.** Promotion is an explicit call; `is_ready_for_live()` only reports.
-- **No unprotected entry.** If the stop-loss or take-profit can't be placed, the entry is cancelled.
+- **No unprotected entry.** If the stop-loss or take-profit can't be placed, the entry is cancelled. If the cancel fails too, the position is tracked and a person is told.
 - **No record, no action.** If the decision can't be written, the order isn't sent. `/kill` is the exception: it never waits for the log.
-- **An unknown result counts as open.** An allowed signal with no recorded result is treated as an open position until a person closes it by `signal_id`.
-- **Kill means kill.** After `/kill`, every signal is rejected until a person calls `/revive`, and tracked positions are cleared.
+- **An unknown result counts as open.** Adapters raise `OrderRejected` only when the exchange definitely refused. Any other error (a timeout, a cancel that failed, a crash before the result was written) is tracked as an open position until a person closes it by `signal_id`.
+- **One order at a time.** Checks, record and order run under one lock, so two identical signals can't both pass the duplicate gate.
+- **Kill means kill.** After `/kill`, every signal is rejected until a person calls `/revive`. Positions confirmed closed are cleared; any that aren't stay tracked and raise an alert.
 - **Gate order is fixed.** The `gate` name in a rejection must match the first gate that fires; the sandbox checks the reason, not just the block.
 - **Every production incident becomes a sandbox case** before or with its fix. See `docs/INCIDENTS.md`.
 

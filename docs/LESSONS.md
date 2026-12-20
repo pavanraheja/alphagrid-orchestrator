@@ -8,7 +8,7 @@ lessons that shaped it.
 
 | What went wrong | What we learned | What we do now |
 |---|---|---|
-| A retried order filled twice | "It timed out" doesn't mean "it didn't happen" | Two-stage entry, and a duplicate gate that blocks the second order |
+| A retried order filled twice | "It timed out" doesn't mean "it didn't happen" | No answer counts as "it may be open", so the retry is blocked as a duplicate |
 | A strategy sold a position held by hand on the same account | An agent must know what it owns | The ownership gate. If the account can't be read, nothing executes |
 | The kill switch closed positions, but the app still listed them | After a stop, the record has to match reality | The tracker is cleared on a kill, and a replayed case checks it |
 | Open positions were forgotten after a restart | Show a known gap instead of hiding it, then fix it | Open positions are rebuilt from the decision log on start-up |

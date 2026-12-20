@@ -26,7 +26,7 @@ python -m pytest -q                 # unit tests + every replay case (CI runs th
 
 ## What it covers
 
-20 cases, each a situation an autonomous agent system meets in production:
+24 cases, each a situation an autonomous agent system meets in production:
 
 | Area | Cases |
 |---|---|
@@ -34,9 +34,9 @@ python -m pytest -q                 # unit tests + every replay case (CI runs th
 | Agents getting in each other's way | retried signal (c05), two agents disagreeing on one asset (c06), independent assets (c07) |
 | Stopping | kill switch (c08), drawdown circuit breaker (c09), per-agent loss cap (c10) |
 | Sharing an account with a person | an agent never trades an asset a person holds (c18); if the account can't be read, nothing executes (c19) |
-| Partial failures at the exchange | stop-loss can't be placed → entry cancelled (c12); entry rejected → nothing open (c13) |
+| Partial failures at the exchange | stop-loss can't be placed → entry cancelled (c12); stop and cancel both fail → tracked, person told (c23); entry rejected → nothing open (c13); entry timed out but filled → not sent again (c22); a kill that can't close a position keeps it on the books (c24) |
 | Keeping a record | no record, no action; the kill switch never waits for the log (c20) |
-| Restarts and recovery | open positions survive a restart (c16), kill survives restart (c14), revive (c15), re-entry after close (c11) and after kill (c17) |
+| Restarts and recovery | open positions survive a restart (c16) and can still be killed after it (c21), kill survives restart (c14), revive (c15), re-entry after close (c11) and after kill (c17) |
 
 ## Not every mistake costs the same
 
@@ -61,6 +61,11 @@ The full incident record, including mistakes from production, is in [INCIDENTS.m
 - **Fixed: c17.** The kill switch closed positions at the exchange, but the
   app's position tracker kept listing them. After a revive, the duplicate gate
   blocked a valid re-entry. One-line fix in `orchestrator/main.py`.
+- **Fixed: c22, c23, c24.** An exchange that doesn't answer was treated as an
+  exchange that said no. An order that filled and then timed out was forgotten, so
+  the retry doubled it: the first production incident, still reproducible here. A
+  position whose stop and cancel both failed was forgotten too. Now only a definite
+  "no" counts as no, and a kill clears only what is confirmed closed.
 - **Fixed: c16.** Open positions lived in memory, so after a restart a retried
   signal could double one. This was a known gap, printed on every run, until the
   [decision log](DECISION_LOG.md) was added. The app now rebuilds its open

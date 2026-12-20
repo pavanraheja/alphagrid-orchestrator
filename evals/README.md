@@ -8,13 +8,13 @@ Three sets of evals, each judging a different thing:
 
 | Eval set | What it judges | Size | When it runs |
 |---|---|---|---|
-| **Replay sandbox** | Does the orchestrator do the safe thing, end to end, in situations that happened in production? | 20 cases | Every push (CI) |
-| **Unit tests** | Does each gate, on its own, block what it should? Can every signal be followed in the log? | 22 tests | Every push (CI) |
+| **Replay sandbox** | Does the orchestrator do the safe thing, end to end, in situations that happened in production? | 24 cases | Every push (CI) |
+| **Unit tests** | Does each gate, on its own, block what it should? Can every signal be followed in the log? | 25 tests | Every push (CI) |
 | **[Strategy test battery](../skills/strategy-test-battery/SKILL.md)** | Is a trading strategy's edge real before it gets money? | 8 steps, verdict PASS / KILL / FAIL | Before any strategy goes live |
 
-## The 20 replay cases, in plain English
+## The 24 replay cases, in plain English
 
-**Today: all 20 pass.** That means safe in these 20 situations, not in every situation:
+**Today: all 24 pass.** That means safe in these 24 situations, not in every situation:
 a suite that always passes has stopped teaching you anything, so the next useful case is the
 next thing that goes wrong. Cases marked ★ came from a real production incident
 ([incident log](../docs/INCIDENTS.md)).
@@ -33,13 +33,17 @@ next thing that goes wrong. Cases marked ★ came from a real production inciden
 | **Stopping** | c08 | The kill switch closes everything and blocks what follows | Passes |
 | | c09 | A drawdown on the account trips the breaker by itself | Passes |
 | | c10 | A loss cap pauses only the losing agent; the others keep trading | Passes |
-| **The exchange failing halfway** | c12 | If the stop-loss can't be placed, the entry is cancelled | Passes |
+| | c24 | If a kill can't close a position, it stays on the books and a person is told | Passes |
+| **The exchange failing halfway** | c22 ★ | An order that timed out but filled is not sent again | Passes |
+| | c12 | If the stop-loss can't be placed, the entry is cancelled | Passes |
+| | c23 | If the stop fails and the cancel fails too, the position is tracked and a person is told | Passes |
 | | c13 | If the exchange rejects the entry, nothing is left open | Passes |
 | **Keeping a record** | c20 | If the decision can't be recorded, nothing executes, and the kill switch still works | Passes |
 | **Restarts and recovery** | c14 | The kill switch stays on after a restart | Passes |
 | | c15 | Reviving after a kill lets agents act again | Passes |
 | | c11 | After a position closes, the same agent can enter again | Passes |
 | | c17 ★ | After a kill and revive, old positions don't block new entries | Passes |
+| | c21 | A kill after a restart still closes what was opened before it | Passes |
 | | c16 | After a restart, a repeated signal doesn't double the position | Passes |
 
 Every case is also checked against the [decision log](../docs/DECISION_LOG.md): each signal

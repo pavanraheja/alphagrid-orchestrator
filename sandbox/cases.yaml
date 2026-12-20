@@ -4,7 +4,8 @@
 # is what should happen; `end_state` is what must be true afterwards.
 # Streams in the base config: alpha + beta are live, gamma is paper, delta is shadow.
 #
-# Signal outcomes: accepted | shadowed | rejected:<gate> | dispatch_failed
+# Signal outcomes: accepted | shadowed | rejected:<gate> | dispatch_failed (the exchange said no)
+#                  | dispatch_unknown (it may have filled, so it is treated as open)
 # Gates: kill_switch, drawdown_kill, loss_cap, ownership_gate, conflict_gate, duplicate_gate
 #        (and decision_log, when the decision can't be recorded)
 #
@@ -168,3 +169,40 @@ cases:
       - signal: {strategy: beta, asset: ETH, direction: long, size: 1, expect: "rejected:decision_log"}
       - kill: {reason: manual, expect: killed}
     end_state: {open_positions: 0, killed: true, primary_orders: 1, alerts_contain: ["could not record"]}
+
+  - id: c21
+    title: A kill after a restart still closes what was opened before it
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - restart: {}
+      - kill: {reason: manual, expect: killed}
+    end_state: {open_positions: 0, venue_open: 0, killed: true}
+
+  - id: c22
+    title: An order that timed out but filled is not sent again
+    steps:
+      - fail: {where: primary_timeout}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: dispatch_unknown}
+      - fail: {where: null}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: "rejected:duplicate_gate"}
+      - restart: {}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: "rejected:duplicate_gate"}
+    end_state: {open_positions: 1, venue_open: 1, primary_orders: 1, alerts_contain: ["check the exchange"]}
+
+  - id: c23
+    title: If the stop fails and the cancel fails too, the position is tracked and a person is told
+    steps:
+      - fail: {where: sl+cancel}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, sl_pct: 2, expect: dispatch_unknown}
+      - fail: {where: null}
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, sl_pct: 2, expect: "rejected:duplicate_gate"}
+    end_state: {open_positions: 1, venue_open: 1, primary_orders: 1, alerts_contain: ["could not be cancelled"]}
+
+  - id: c24
+    title: If a kill can't close a position, it stays on the books and a person is told
+    steps:
+      - signal: {strategy: alpha, asset: BTC, direction: long, size: 1, expect: accepted}
+      - fail: {where: close}
+      - kill: {reason: manual, expect: killed}
+      - restart: {}
+    end_state: {open_positions: 1, venue_open: 1, killed: true, alerts_contain: ["not confirmed closed"]}

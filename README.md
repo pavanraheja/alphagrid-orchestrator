@@ -27,7 +27,7 @@ flowchart TD
 | [**Agents**](agents/README.md) | The AI agents that propose changes, what each one does, and why none of them can move money on its own |
 | [**Skills**](skills/README.md) | The written procedures those agents follow, like the test every strategy passes before it gets money |
 | [**Three stories**](docs/STORIES.md) | What went wrong, what I decided and what changed, each in under a minute. Start here if you read one page |
-| [**Evals**](evals/README.md) | The 20 situations checked on every push, in plain English, and how each result is scored |
+| [**Evals**](evals/README.md) | The 24 situations checked on every push, in plain English, and how each result is scored |
 | [**What we learned**](docs/LESSONS.md) | The lessons from running agents and testing strategies, on one page |
 | [**Decision log**](docs/DECISION_LOG.md) | How to see why any signal was allowed or blocked, and what happened next |
 | [**Incident log**](docs/INCIDENTS.md) | Every production mistake, what it cost, and what stops it now |
@@ -40,11 +40,11 @@ No exchange, no keys, nothing real executes. Three commands:
 ```bash
 git clone https://github.com/pavanraheja/alphagrid-orchestrator && cd alphagrid-orchestrator
 python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt pytest
-python -m sandbox.run      # 20 scenarios, built from production failure modes, replayed through the real app
+python -m sandbox.run      # 24 scenarios, built from production failure modes, replayed through the real app
 ```
 
-What you should see: a scorecard ending in `passed 20/20   known gaps 0   new failures 0`.
-That means safe in these 20 situations, not in every situation. What isn't covered is listed
+What you should see: a scorecard ending in `passed 24/24   known gaps 0   new failures 0`.
+That means safe in these 24 situations, not in every situation. What isn't covered is listed
 in [evals/README.md](evals/README.md#what-the-evals-dont-cover-yet).
 
 To see why each signal in a scenario was allowed or blocked, add `--decisions`:
@@ -70,9 +70,9 @@ Three things happen the moment you put an autonomous system in production:
 
 1. **A small failure becomes an unbounded one.** The decision engine doesn't know its blast radius — it just emits signals. Without a guarded layer, one bad signal can blow through the day's risk budget.
 2. **Promotion becomes ad-hoc.** Once you have more than one strategy, the question of "is this one ready for live?" stops having an obvious answer. People start eyeballing it. People are bad at this.
-3. **Audits become impossible.** When something does go wrong, you need to know exactly which signal fired, which gate it passed, which gate it failed, and what executed. If that telemetry isn't built in from day one, you don't get to add it after the incident. (This repo missed it at first: [story 3](docs/STORIES.md).)
+3. **Audits become impossible.** When something does go wrong, you need to know exactly which signal fired, which gate it passed, which gate it failed, and what executed. If that telemetry isn't built in from day one, the incident you need it for is already lost. (This repo missed it at first: [story 3](docs/STORIES.md).)
 
-This pattern handles all three. It's small (one Flask service, under 1,000 lines), opinionated about safety, and deliberately boring.
+This pattern handles all three. It's small (one Flask service, about 1,000 lines), opinionated about safety, and deliberately boring.
 
 ## What's in here
 
@@ -91,7 +91,7 @@ alphagrid-orchestrator/
 ├── config/
 │   └── example_config.yaml
 ├── sandbox/
-│   ├── cases.yaml         20 replay scenarios, 4 from real incidents
+│   ├── cases.yaml         24 replay scenarios, 5 from real incidents
 │   ├── harness.py         Replays a case through the real app; fake exchange
 │   └── run.py             Scorecard + step-by-step trace per failure
 ├── docs/
@@ -151,7 +151,7 @@ flowchart LR
     P -->|live| R{"Risk guardian<br/>1 kill switch<br/>2 drawdown breaker<br/>3 per-agent loss cap<br/>4 ownership<br/>5 conflict<br/>6 duplicate"}
     R -->|any gate fails| RJ["Rejected + alert<br/>(with the gate's name)"]
     P & R -.->|every decision| L[("Decision log<br/>written before any order;<br/>no record, no action")]
-    R -->|all pass| D["Dispatcher<br/>entry, then stop + target;<br/>cancel entry if they fail"]
+    R -->|all pass| D["Dispatcher<br/>entry, then stop + target;<br/>cancel entry if they fail;<br/>no answer = treat as open"]
     D --> A["Execution adapter<br/>(fake exchange here;<br/>real venue in production)"]
     D -.->|result| L
     D --> AL["Alerts: entry, close, error"]
@@ -177,7 +177,7 @@ python examples/example_strategy.py
 
 ## Replay sandbox: every incident becomes a case
 
-Unit tests check one gate at a time. The replay sandbox runs 20 scenarios
+Unit tests check one gate at a time. The replay sandbox runs 24 scenarios
 through the whole app (retried signals, two agents disagreeing, a
 person and an agent on one account, kill and restart, an exchange that fails
 halfway through an entry) against a fake exchange, and grades what actually

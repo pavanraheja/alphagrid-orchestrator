@@ -54,12 +54,13 @@ class MockAdapter(ExecutionAdapter):
         self._log({"type": "cancel", "id": order_id})
         return True
 
-    def close_all(self) -> int:
-        n = len(self._open)
-        for oid in list(self._open):
-            del self._open[oid]
-        self._log({"type": "close_all", "count": n})
-        return n
+    def close_all(self, positions: list) -> list:
+        ids = [p["signal_id"] for p in positions]
+        for oid, req in list(self._open.items()):
+            if (req.metadata or {}).get("signal_id") in ids:
+                del self._open[oid]
+        self._log({"type": "close_all", "signal_ids": ids})
+        return ids
 
     # -- introspection (test helpers) -----------------------------------------
 

@@ -73,25 +73,27 @@ class DecisionLog:
         return out
 
     def open_positions(self) -> list:
-        """What should still be open, rebuilt from the log: filled, and not closed or killed since.
+        """What should still be open, rebuilt from the log.
 
-        An allowed signal with no result counts as open, with primary_id None. The order
-        may have reached the exchange, and assuming it didn't could double the position.
+        Only a definite end removes a position: the exchange refused it, it closed, or a
+        kill confirmed it flat. An allowed signal with an unknown result, or none at all,
+        counts as open. Assuming it isn't could double the position.
         """
         found = {}
         for r in self.read():
             if r["event"] == "decision" and r["verdict"] == "allowed":
                 found[r["id"]] = {"primary_id": None, "signal_id": r["id"], "asset": r["asset"],
-                                  "direction": r["direction"], "strategy": r["strategy"]}
+                                  "direction": r["direction"], "strategy": r["strategy"], "confirmed": False}
             elif r["event"] == "execution" and r["id"] in found:
-                if r["result"] == "filled":
-                    found[r["id"]]["primary_id"] = r["primary_id"]
-                else:
+                if r["result"] == "failed":
                     del found[r["id"]]
+                else:
+                    found[r["id"]].update(primary_id=r["primary_id"], confirmed=r["result"] == "filled")
             elif r["event"] == "close":
                 found.pop(r["id"], None)
             elif r["event"] == "kill":
-                found.clear()
+                for sid in r["closed"]:
+                    found.pop(sid, None)
         return list(found.values())
 
 
@@ -122,10 +124,13 @@ def explain(records: list) -> list:
                 out.append(f"{when}    closed: {r['pnl_pct']:+.2f}%")
             else:
                 out.append(f"{when}  {r['event'].upper()}" + (f": {r['reason']}" if r.get("reason") else ""))
+                if r.get("still_open"):
+                    out.append(f"          ! not confirmed closed: {', '.join(r['still_open'])}. Check the exchange")
         events = {r["event"] for r in group}
         if any(r.get("verdict") == "allowed" for r in group) and "execution" not in events:
             out.append("          ! allowed, but no result was recorded: check the exchange")
-    return out
+    # signals come from outside: show control characters instead of sending them to the terminal
+    return ["".join(c if c.isprintable() else repr(c)[1:-1] for c in line) for line in out]
 
 
 def main() -> None:

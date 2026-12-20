@@ -1,5 +1,8 @@
 """The decision log: every signal can be followed from request to result."""
 
+import threading
+import time
+
 import pytest
 import yaml
 
@@ -69,11 +72,11 @@ def test_an_allowed_signal_with_no_result_is_flagged():
 
 
 def test_the_sandbox_catches_an_order_with_no_decision_behind_it(monkeypatch):
-    """Proves the check in the harness works: drop the execution record, every order becomes untraceable."""
+    """Proves the check in the harness works: drop the decision record, and the order is untraceable."""
     from sandbox import harness
     real = harness.SandboxDecisionLog.record
     monkeypatch.setattr(harness.SandboxDecisionLog, "record",
-                        lambda self, event, **f: None if event == "execution" else real(self, event, **f))
+                        lambda self, event, **f: None if event == "decision" else real(self, event, **f))
     r = run_case({"id": "x", "title": "x", "steps": [
         {"signal": {"strategy": "alpha", "asset": "BTC", "direction": "long", "size": 1}}]})
     assert any("no allowed decision" in m for _, m in r.failures)
@@ -119,3 +122,41 @@ def test_a_half_written_line_does_not_break_the_log(client):
         f.write('{"ts": "2026-01-01T00')  # crash mid-write
     second = send(restart(), asset="ETH")
     assert {p["signal_id"] for p in open_now(restart())} == {first["signal_id"], second["signal_id"]}
+
+
+def test_two_identical_signals_at_the_same_moment_place_one_order(client, monkeypatch):
+    real = orch_main.Dispatcher.dispatch
+
+    def slow(self, req):
+        time.sleep(0.1)  # hold the gap between the check and the order open
+        return real(self, req)
+
+    monkeypatch.setattr(orch_main.Dispatcher, "dispatch", slow)
+    app, results = client.application, []
+    threads = [threading.Thread(target=lambda: results.append(send(app.test_client())["status"])) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(results) == ["accepted", "rejected"]
+
+
+def test_a_kill_closes_an_order_that_was_in_flight(client, monkeypatch):
+    real, sending = orch_main.Dispatcher.dispatch, threading.Event()
+
+    def slow(self, req):
+        sending.set()
+        time.sleep(0.1)
+        return real(self, req)
+
+    monkeypatch.setattr(orch_main.Dispatcher, "dispatch", slow)
+    app = client.application
+    t = threading.Thread(target=lambda: send(app.test_client()))
+    t.start()
+    sending.wait()
+    assert client.post("/kill").get_json()["closed"] == 1
+    t.join()
+    assert open_now(client) == [] and open_now(restart()) == []
+
+
+def test_control_characters_are_shown_not_sent_to_the_terminal(client):
+    send(client, strategy="x\x1b[2J")
+    assert "\x1b" not in "\n".join(explain(DecisionLog().read()))
