@@ -5,6 +5,8 @@
 
 **A safety layer for AI agents that can move money.** Agents propose, a person approves, code enforces, and every decision is written down before anything executes.
 
+**Short on time? [The whole system on one page](docs/OVERVIEW.md)**: the product, agents, skills, evals, incidents and lessons, connected.
+
 > Built by Pavan Raheja, AI Product Manager in Dubai. **[See my work and get in touch](https://www.pavan.blog/work?utm_source=github&utm_medium=readme&utm_campaign=alphagrid-orchestrator)**
 
 ## Why it exists
@@ -57,6 +59,7 @@ The first command ends in `passed 24/24`. Five of those scenarios come from real
 
 | I want to see… | Open |
 |---|---|
+| Everything below, connected on one page | [Overview](docs/OVERVIEW.md) |
 | Who thinks, who decides, what enforces, and why several agents | [Architecture](docs/ARCHITECTURE.md) |
 | Every production mistake and what stops it now | [Incident log](docs/INCIDENTS.md) |
 | How it's tested and scored | [Evals](evals/README.md) |
