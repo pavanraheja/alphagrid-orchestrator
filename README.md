@@ -11,7 +11,9 @@
 
 Once an agent can act on its own, one bad decision can cost real money before anyone notices. When something goes wrong, you need to know which signal fired, which check stopped it, and what executed.
 
-I built AlphaGrid as the agent infrastructure inside [Glasshouse](https://glasshousedesk.com), my trading research desk, and ran it in production. That service was retired in December 2026. This repo is the clean public version, and it runs against a fake exchange only.
+[Glasshouse](https://glasshousedesk.com) is my trading research desk, and it is live. AlphaGrid is one part of how it's built: the agents, and the safety layer between their decisions and the exchange. Around it sit the strategies, the tests that decide which ones go live, and the public site.
+
+AlphaGrid's first trading service ran in production until December 2026, when I switched it off; the live strategies now run as separate bots, each with its own limits. This repo is the clean public version of AlphaGrid, and it runs against a fake exchange only.
 
 ## Three stories
 
