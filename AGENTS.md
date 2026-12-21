@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Guidance for AI agents (and people) reading or changing this repo.
-Humans: start with [README.md](README.md). This file is the short, precise version.
+Humans: start with [README.md](README.md), or [docs/OVERVIEW.md](docs/OVERVIEW.md) for the whole system on one page. This file is the short, precise version.
 
 ## What this is
 
