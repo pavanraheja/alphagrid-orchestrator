@@ -61,6 +61,7 @@ The first command ends in `passed 24/24`. Five of those scenarios come from real
 |---|---|
 | Everything below, connected on one page | [Overview](docs/OVERVIEW.md) |
 | Who thinks, who decides, what enforces, and why several agents | [Architecture](docs/ARCHITECTURE.md) |
+| Whether a team of agents beats one, tested | [One agent or a team](evals/agent-team.md) |
 | Every production mistake and what stops it now | [Incident log](docs/INCIDENTS.md) |
 | How it's tested and scored | [Evals](evals/README.md) |
 | Why any signal was allowed or blocked | [Decision log](docs/DECISION_LOG.md) |

@@ -13,9 +13,10 @@ lessons that shaped it.
 | The kill switch closed positions, but the app still listed them | After a stop, the record has to match reality | The tracker is cleared on a kill, and a replayed case checks it |
 | Open positions were forgotten after a restart | Show a known gap instead of hiding it, then fix it | Open positions are rebuilt from the decision log on start-up |
 | This repo's README said audits need a record of every decision. The code didn't keep one | Test your own claims the way you test your code | One record per signal, written before the order. [No record, no action](DECISION_LOG.md) |
+| I had a second agent argue against every proposal, without checking that it helped | More agents isn't automatically better. Test it against one | One agent reviews a proposal. [The test](../evals/agent-team.md) |
 | A size cap rejected every signal for two days, and nobody noticed | Silence looks the same as "nothing to do" | Every rejection sends an alert |
 
-Full details, with what each one cost: [incident log](INCIDENTS.md). Three of them told as stories: [STORIES.md](STORIES.md).
+Full details of the incidents, with what each one cost: [incident log](INCIDENTS.md). Three of them told as stories: [STORIES.md](STORIES.md).
 
 ## Testing strategies
 

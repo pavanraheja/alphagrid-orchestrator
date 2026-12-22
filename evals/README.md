@@ -4,13 +4,14 @@ An **eval** here is a situation written down with its right answer *before*
 anything runs, then graded on what actually happened. Not on what the code
 said it would do, and not by someone eyeballing a log.
 
-Three sets of evals, each judging a different thing:
+Four sets of evals, each judging a different thing:
 
 | Eval set | What it judges | Size | When it runs |
 |---|---|---|---|
 | **Replay sandbox** | Does the orchestrator do the safe thing, end to end, in situations that happened in production? | 24 cases | Every push (CI) |
 | **Unit tests** | Does each gate, on its own, block what it should? Can every signal be followed in the log? | 25 tests | Every push (CI) |
 | **[Strategy test battery](../skills/strategy-test-battery/SKILL.md)** | Is a trading strategy's edge real before it gets money? | 8 steps, verdict PASS / KILL / FAIL | Before any strategy goes live |
+| **[One agent or a team](agent-team.md)** | Do several agents review a proposal better than one? | 24 proposals, 216 reviews | When there's a reason to doubt the answer |
 
 ## The 24 replay cases, in plain English
 
@@ -67,8 +68,8 @@ because the cases also expect valid trades to go through.
 
 ## What the evals don't cover yet
 
-- **The AI agents' own recommendations.** An analyst agent's proposal isn't
-  scored by an automated eval. The main agent checks its evidence and I approve
+- **How the agents' real recommendations turn out.** [One test](agent-team.md) checks whether
+  agents can judge a written proposal. A live proposal still isn't scored by an automated eval. The main agent checks its evidence and I approve
   anything with live money. Past recommendations can't be graded fairly, because
   few of them said in advance what should happen. So every proposal now carries a
   [written prediction](../agents/README.md#every-proposal-carries-a-prediction). Once
