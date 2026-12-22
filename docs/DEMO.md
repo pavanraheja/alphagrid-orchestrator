@@ -31,7 +31,7 @@ Have open: this repo's README on GitHub, a terminal at the repo root, and
 | 3:30 | [`docs/STORIES.md`](STORIES.md) → story 3 | I had an agent check this repo against its own README. The README promised an audit trail that didn't exist. Adding it also closed a known gap. |
 | 4:15 | `python -m sandbox.run --case c16` | The proof: the app restarts, the same signal arrives again, and it's blocked, because positions are rebuilt from the log. |
 | 4:45 | [`evals/README.md`](../evals/README.md) → **How a result is scored** | A harmful action that gets through scores −1. A valid action that gets blocked scores 0. A guard that blocks everything would still fail, because the cases expect valid trades to go through. |
-| 5:15 | [`agents/README.md`](../agents/README.md) → team diagram, then the prediction table | Specialist agents propose strategy changes, and each proposal says in advance what would prove it wrong. I approve anything with live money. |
+| 5:15 | [`agents/README.md`](../agents/README.md) → team diagram, then the prediction table | Agents propose strategy changes, and each proposal says in advance what would prove it wrong. I approve anything with live money. I also tested a team against one agent. One agent did just as well, so I simplified. |
 | 6:00 | [`skills/strategy-test-battery`](../skills/strategy-test-battery/SKILL.md) | Before a strategy gets money it passes this test. Of 60+ ideas, 4 were promoted. |
 | 6:30 | [`evals/README.md`](../evals/README.md) → **What the evals don't cover yet** | What's next: grading the agents themselves, using the predictions they now have to write down. |
 
@@ -40,6 +40,11 @@ Have open: this repo's README on GitHub, a terminal at the repo root, and
 **"Is this the production code?"** It's the pattern extracted from it. Exchange
 adapters, strategy code and sizing stay private because they hold credentials and
 the edge itself. The gates and the incident loop are the same; the sandbox and fake exchange were built for this repo.
+
+**"Why not just one agent?"** For reviewing a proposal, it is one now. I tested one agent
+against a team on 24 proposals. Both got all 24 right, and the team cost 4.5 times the
+tokens. The cases may have been too easy, so real misses will join the set. See
+[the test](../evals/agent-team.md).
 
 **"Why not just test each gate?"** Unit tests do (`tests/test_risk_guardian.py`).
 The incidents happened *between* components: a retry racing an order, a kill

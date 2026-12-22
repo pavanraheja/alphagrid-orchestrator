@@ -14,7 +14,7 @@ past risk events and what was changed because of them.
 - **Reason:** three bullets at most, each backed by data
 - **Code change if needed:** exact before → after
 
-**Also checks the prediction** that comes with a proposal: could the result
+**Also checks the prediction** when a proposal changes size, stops or exposure: could the result
 really prove it wrong, and is the check date soon enough to matter?
 
 **Rules**

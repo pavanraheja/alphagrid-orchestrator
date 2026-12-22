@@ -12,8 +12,8 @@ rules, without those values.
 
 > **Why several agents instead of one, and how they connect:** see
 > [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md). Short version: one agent
-> by default; a specialist only for focused memory, an independent second
-> opinion, parallel work, or a narrow read-only job.
+> by default; a specialist only for focused memory, a different job, parallel
+> work, or a narrow read-only job. [I tested a team against one agent](../evals/agent-team.md).
 
 ## How the team is organised
 
@@ -21,7 +21,7 @@ rules, without those values.
 flowchart TB
     ME["Me<br/>approve anything with live money"] <--> MAIN["Main agent<br/>brief · verify · decide"]
     MAIN --> AN["Analyst agent<br/>review · propose"]
-    MAIN --> RA["Risk agent<br/>argues against"]
+    MAIN --> RA["Risk agent<br/>size · stops · exposure"]
     MAIN --> VT["Validation tester<br/>does it work"]
     MA["Manager agent<br/>all projects · read-only"] -.-> MAIN
     VT --- SK["skill: strategy test battery"]
@@ -43,7 +43,7 @@ flowchart TB
 | Agent | What it does | When it runs | What it returns | Can it act? |
 |---|---|---|---|---|
 | [Analyst agent](analyst-agent.md) | Reads trade data (review mode) and proposes changes (propose mode) | Review checkpoints; a new idea, a filter change, a result that looks too good | Review: table, change from baseline, top 3 findings. Propose: the change, its data, what would prove it wrong | No: proposes |
-| [Risk agent](risk-agent.md) | Sizing, stops, drawdown and exposure reviews; argues against the analyst's proposals | Before scaling, after a loss streak, before a new strategy goes live | Go / no-go with numbers, three reasons at most | No: proposes |
+| [Risk agent](risk-agent.md) | Sizing, stops, drawdown and exposure reviews | Before scaling, after a loss streak, before a new strategy goes live | Go / no-go with numbers, three reasons at most | No: proposes |
 | [Validation tester](validation-tester.md) | Runs unit, integration, edge-case and fit-for-purpose tests | Before anything ships, after significant changes | Pass / fail per test, what broke, severity | No: reports |
 | [Manager agent](manager-agent.md) | Health check across all projects and automations | On request, and when anything is overdue | Broken · due · housekeeping · pulse · up to 3 improvements | No: read-only |
 | [Strategy test battery](../skills/strategy-test-battery/SKILL.md) (skill) | The method every strategy passes before it gets money | Any "is this edge real?" question | PASS / KILL / FAIL against pre-registered criteria | — |
@@ -68,7 +68,7 @@ flowchart TB
 3. **One agent for sequential work.** Deploy → restart → verify, migrations and
    anything touching money run in one agent, never in parallel. Independent
    analysis (one strategy each, several framings of a hard decision) can fan out.
-4. **Hard calls get several views.** For a risk or capital decision: two or three
+4. **Hard calls get several views.** For a large risk or capital decision: two or three
    independent framings plus one agent arguing against, then I decide.
 5. **New strategies start in shadow.** Nothing goes live without passing the test
    battery and the orchestrator's promotion gate.

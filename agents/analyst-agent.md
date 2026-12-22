@@ -24,7 +24,7 @@ for its mode: past reviews and baselines, or each strategy's filter history
 - Anything new or materially changed goes through the
   [strategy test battery](../skills/strategy-test-battery/SKILL.md).
 
-**Can it act?** No. It proposes; the [risk agent](risk-agent.md) argues
-against the proposal, the main agent checks the evidence, and I approve.
+**Can it act?** No. It proposes, the main agent checks the evidence, and I approve.
+If size, stops or exposure change, the [risk agent](risk-agent.md) reviews those first.
 
 *The actual prompt, trade logs, baselines and live filter values are private.*

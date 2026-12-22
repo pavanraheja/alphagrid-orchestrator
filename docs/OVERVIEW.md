@@ -81,13 +81,16 @@ Full detail: [architecture](ARCHITECTURE.md).
 |---|---|---|
 | Main agent | Writes the brief, checks the evidence, makes approved changes | Only after my approval for live money |
 | [Analyst](../agents/analyst-agent.md) | Reviews trade data; proposes changes, each with a written prediction | No: proposes |
-| [Risk agent](../agents/risk-agent.md) | Sizing, stops, drawdown; argues *against* the analyst's proposals | No: proposes |
+| [Risk agent](../agents/risk-agent.md) | Sizing, stops, drawdown and exposure | No: proposes |
 | [Validation tester](../agents/validation-tester.md) | Tests anything before it ships | No: reports |
 | [Manager](../agents/manager-agent.md) | Health check across every project | No: read-only |
 
 **Why several, not one?** One agent is the default. A specialist earns its place
-only for focused memory, an independent second opinion, work that splits cleanly,
-or a narrow read-only job. Deploys and anything touching money stay with one agent.
+only for focused memory, a different job, work that splits cleanly, or a narrow
+read-only job. Deploys and anything touching money stay with one agent.
+
+**I tested it.** One agent got 24 of 24 proposals right. A team got the same 24 at 4.5
+times the tokens, so one agent now reviews proposals. [The test and its limits](../evals/agent-team.md).
 
 Full detail: [the agent team](../agents/README.md) · [why several agents](ARCHITECTURE.md#why-several-agents-not-one).
 
@@ -110,12 +113,13 @@ described in [skills](../skills/README.md).
 | [Replay sandbox](REPLAY_SANDBOX.md) | Does the whole system do the safe thing, end to end? | 24 scenarios, 5 from real incidents |
 | Unit tests | Does each gate block what it should? | 25 tests |
 | [Strategy test battery](../skills/strategy-test-battery/SKILL.md) | Is a strategy's edge real before it gets money? | 8 steps |
+| [One agent or a team](../evals/agent-team.md) | Do several agents review a proposal better than one? | 24 proposals, 216 reviews |
 
 **Scoring follows cost.** A harmful action that got through scores −1.0. A valid
 action that was blocked scores 0. A guard that blocked everything would still fail,
 because the scenarios also expect valid trades to go through.
 
-**Not covered yet:** the agents' own recommendations. Past advice rarely said in
+**Not covered yet:** how the agents' real recommendations turn out. Past advice rarely said in
 advance what should happen, so it can't be graded fairly. Every proposal now comes
 with a written prediction, and those become the test.
 
@@ -154,7 +158,7 @@ Full detail: [lessons](LESSONS.md).
 | Agent and person share an account | Agent can't touch what it doesn't own | Trust the agent's own records | That's how a position of mine was sold |
 | How to score mistakes | By cost: −1.0 harmful, 0 over-cautious | All mistakes equal | They don't cost the same |
 | How to keep the record | A text file | A tracing product | Enough at this size, and anyone can open it |
-| How many agents | One by default | A team for everything | Every hand-off loses detail |
+| How many agents | One by default | A team for everything | Tested: the team did no better on 24 proposals and cost 4.5 times the tokens |
 
 ## 9. Questions you might ask
 
@@ -173,7 +177,10 @@ independent review showed the original timeout could still double it. [Story 2](
 **Can I see why a trade was blocked?** Yes: `python -m sandbox.run --case c18 --decisions`.
 [Decision log](DECISION_LOG.md).
 
-**What's not covered?** The agents' own recommendations, a position that closes
+**Why not just one agent?** For reviewing a proposal, it is one now. I tested it, and the
+team found nothing extra. Specialists stay where the job itself is different. [The test](../evals/agent-team.md).
+
+**What's not covered?** How the agents' real recommendations turn out, a position that closes
 without the app being told, and real exchange connections. [Listed here](../evals/README.md#what-the-evals-dont-cover-yet).
 
 **Is this the production code?** It's the same pattern with the private parts
